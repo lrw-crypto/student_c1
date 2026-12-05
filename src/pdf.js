@@ -193,12 +193,15 @@ async function renderPages(report) {
 
   context.scale(canvas.width / PAGE_WIDTH, canvas.height / PAGE_HEIGHT);
   const accent = /^#[0-9a-f]{6}$/i.test(report.theme?.accent) ? report.theme.accent : '#216149';
-  const text = (report.sections ?? []).filter(section => String(section.text ?? '').trim()).map(section => ({
+  const sections = (report.sections ?? []).filter(section => String(section.text ?? '').trim());
+  const photos = await photoItems(context, report.photos ?? []);
+  const fullWidthStory = !photos.length && sections.length === 1 && sections[0].id === 'story';
+  const textWidth = fullWidthStory ? PAGE_WIDTH - 2 * MARGIN : COLUMN_WIDTH;
+  const text = sections.map(section => ({
     heading: String(section.heading ?? ''),
-    lines: wrapText(context, String(section.text).trim(), COLUMN_WIDTH, font(BODY_SIZE)),
+    lines: wrapText(context, String(section.text).trim(), textWidth, font(BODY_SIZE)),
     position: 0,
   }));
-  const photos = await photoItems(context, report.photos ?? []);
   const [left, right] = photos.length
     ? report.layout === 'photo-first' ? [photos, text] : [text, photos]
     : splitTextItems(text);
@@ -216,7 +219,7 @@ async function renderPages(report) {
       throw new Error('標題或基本資料太長，請縮短後再下載 PDF。');
     }
 
-    if (bottom > top) {
+    if (bottom > top && !fullWidthStory) {
       context.fillStyle = LINE;
       context.fillRect(PAGE_WIDTH / 2, top, 0.8, Math.min(BODY_BOTTOM, bottom) - top);
     }

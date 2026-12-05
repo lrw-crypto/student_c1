@@ -3,9 +3,10 @@ import { SPORT_PROFILES, getSportProfile } from './sports.js?v=2';
 import { EXAMPLES } from './examples.js?v=2';
 import { CONTEXT_OPTIONS, EVIDENCE_OPTIONS, getContextLabel, getEventOptions, getEventLabel, getEvidenceLabel } from './events.js';
 import { generateTitle } from './titles.js?v=2';
+import { composeStory, countStoryCharacters, STORY_LIMIT } from './story.js';
 import { clearDraft, loadDraft, preparePhoto, saveDraft } from './storage.js';
-import { downloadDocx } from './docx.js';
-import { downloadPdf } from './pdf.js';
+import { downloadDocx } from './docx.js?v=2';
+import { downloadPdf } from './pdf.js?v=2';
 
 const themes = {
   green: { accent: '#24634e' },
@@ -20,6 +21,7 @@ const defaultState = {
   theme: 'blue', finalSections: null, sample: '',
 };
 const maxPhotos = 6;
+const storySection = { id: 'story', heading: '我的學習歷程' };
 const experienceChoices = ['context', 'role', 'focus', 'challengeChoice', 'outcomeChoice', 'reflectionChoice'];
 const sectionDefaults = [
   { id: 'overview', heading: '經歷摘要' },
@@ -65,7 +67,6 @@ function report() {
   const base = generateReport(state.mode === 'guided' ? { ...state, narrative: '' } : {
     type: state.type, narrative: state.narrative,
   }, activeProfile());
-  const sections = state.finalSections ?? base.sections;
   const eventLabel = getEventLabel(state.sport, state.event);
   const sport = sportLabel();
   const contextLabel = getContextLabel(state.context);
@@ -81,8 +82,16 @@ function report() {
   });
   const selectedEvent = state.sport === 'other' ? sport || eventLabel : eventLabel;
   const subject = state.sport === 'sprint' && selectedEvent ? `${selectedEvent}短跑` : selectedEvent || sport;
+  const usesStory = state.mode === 'guided' && !state.finalSections && base.evidenceCount === 0;
+  const sections = usesStory ? [{ ...storySection, text: composeStory({
+    sections: base.sections,
+    sportLabel: sport,
+    eventLabel: selectedEvent,
+    contextLabel,
+  }) }] : (state.finalSections ?? base.sections);
   return {
     ...base,
+    usesStory,
     typeLabel: [base.typeCode, categoryLabel].filter(Boolean).join(' '),
     title,
     name: clean(state.name),
@@ -109,6 +118,7 @@ function hasDraft() {
 
 function sectionRows(data) {
   if (state.finalSections) return state.finalSections;
+  if (data.usesStory) return data.sections.length ? data.sections : [{ ...storySection, text: '' }];
   const available = new Map(data.sections.map(section => [section.id, section]));
   return sectionDefaults.map(section => available.get(section.id) ?? { ...section, text: '' });
 }
@@ -131,9 +141,9 @@ function renderPhotos(photos) {
 function preview() {
   const data = report();
   const { sections, photos } = data;
-  const count = Array.from(sections.map(section => section.text).join('').replace(/\s/g, '')).length;
-  const over = count > 400;
-  ui['preview-summary'].textContent = count ? `內文 ${count} 字${over ? ' · 建議精簡至 400 字' : ''}` : '點選後同步更新';
+  const count = countStoryCharacters(sections.map(section => section.text).join(''));
+  const over = count > STORY_LIMIT;
+  ui['preview-summary'].textContent = count ? `內文 ${count} 字${over ? ` · 建議精簡至 ${STORY_LIMIT} 字` : ''}` : '點選後同步更新';
   for (const title of ui.panel.querySelectorAll('[data-generated-title]')) title.textContent = data.title;
   for (const label of ui.panel.querySelectorAll('[data-title-label]')) label.textContent = clean(state.title) ? '自訂標題' : '自動標題';
   for (const button of ui.panel.querySelectorAll('[data-auto-title]')) button.hidden = !clean(state.title);
@@ -142,6 +152,7 @@ function preview() {
   const hasTopic = hasContent || Boolean(state.sport || state.type || state.context);
   ui.paper.style.setProperty('--paper-accent', data.theme.accent);
   ui.paper.classList.toggle('paper--empty', !hasContent);
+  ui.paper.classList.toggle('paper--story-only', !photos.length && sections.length === 1 && sections[0].id === storySection.id);
   const meta = [data.name, data.department, data.date].filter(Boolean).join('　·　');
   const text = section => `<section class="paper-section"><h3>${escape(section.heading)}</h3><p>${escape(section.text)}</p></section>`;
   const split = Math.ceil(sections.length / 2);
@@ -314,7 +325,7 @@ function finalPanel() {
   const data = report();
   const edits = `${field('title', '自訂成果標題', { placeholder: data.title, max: 64 })}
     <button class="button button--quiet" type="button" data-auto-title ${clean(state.title) ? '' : 'hidden'}>使用自動標題</button>
-    <div class="final-header"><div><h3>定稿內文</h3><p class="field-hint">留空的段落不會匯出。</p></div>
+    <div class="final-header"><div><h3>定稿內文</h3><p class="field-hint">可直接修改內文。</p></div>
     <button class="button button--quiet" type="button" data-regenerate ${state.finalSections ? '' : 'disabled'}>重新套用選項</button></div>
     ${sectionRows(data).map((section, index) => `<div class="field">
       <label class="field-heading" for="final-${index}">${escape(section.heading)}</label>

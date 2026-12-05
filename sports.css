@@ -548,3 +548,11 @@
     display: none !important;
   }
 }
+
+.paper--story-only .paper-body {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.paper--story-only .paper-column + .paper-column {
+  display: none;
+}

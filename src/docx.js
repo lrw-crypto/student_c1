@@ -110,6 +110,8 @@ function documentXml(report, photos) {
     const writtenWork = textParagraphs(sections);
     const photosMarkup = paragraph('成果照片', 'Heading1') + photos.map(photoParagraph).join('');
     content = table(photosLeft ? [photosMarkup, writtenWork] : [writtenWork, photosMarkup]);
+  } else if (sections.length === 1 && sections[0].id === 'story') {
+    content = textParagraphs(sections);
   } else if (sections.length) {
     const midpoint = Math.ceil(sections.length / 2);
     content = table([textParagraphs(sections.slice(0, midpoint)), textParagraphs(sections.slice(midpoint))]);
