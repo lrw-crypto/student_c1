@@ -10,7 +10,7 @@ export const EXAMPLES = [
       focus: '標記助跑步點',
       challengeChoice: '助跑步點不固定',
       outcomeChoice: '整理出助跑步點表',
-      reflectionChoice: '固定條件再比對步點',
+      improvementChoice: '固定條件再比對步點',
     },
   },
   {
@@ -24,7 +24,7 @@ export const EXAMPLES = [
       focus: '量測各次推擲距離',
       challengeChoice: '推擲後容易踩出圈',
       outcomeChoice: '記錄有效與無效試擲',
-      reflectionChoice: '把推擲後的腳步記下來',
+      improvementChoice: '把推擲後的腳步記下來',
     },
   },
   {
@@ -39,7 +39,7 @@ export const EXAMPLES = [
       focus: '比較分段秒數',
       challengeChoice: '前段加速的步伐不穩',
       outcomeChoice: '留存分段計時表',
-      reflectionChoice: '用同一種方式計時',
+      improvementChoice: '用同一種方式計時',
     },
   },
   {
@@ -54,7 +54,7 @@ export const EXAMPLES = [
       focus: '和隊友核對交接位置',
       challengeChoice: '隊友之間的時機不一致',
       outcomeChoice: '整理練習影片',
-      reflectionChoice: '和隊友一起回看一段',
+      improvementChoice: '和隊友一起回看一段',
     },
   },
 ];

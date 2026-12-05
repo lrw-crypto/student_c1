@@ -1,4 +1,22 @@
 export const STORY_LIMIT = 100;
+const NOTE_LIMIT = 50;
+
+const orders = [
+  ['challenge', 'action', 'outcome', 'reflection', 'improvement', 'aspiration'],
+  ['action', 'challenge', 'outcome', 'improvement', 'reflection', 'aspiration'],
+  ['outcome', 'challenge', 'action', 'aspiration', 'reflection', 'improvement'],
+  ['challenge', 'outcome', 'action', 'reflection', 'aspiration', 'improvement'],
+  ['action', 'outcome', 'challenge', 'aspiration', 'improvement', 'reflection'],
+  ['outcome', 'action', 'challenge', 'improvement', 'aspiration', 'reflection'],
+];
+
+export const STORY_VARIANT_COUNT = orders.length;
+
+const setup = ['overview', 'type', 'sport', 'event', 'context', 'role'];
+const notePriority = ['outcome', 'improvement', 'reflection', 'aspiration', 'action', 'challenge', 'event', 'context', 'sport', 'role', 'type'];
+const copyPriority = ['action', 'outcome', 'improvement', 'challenge', 'aspiration', 'reflection', 'overview', 'role'];
+const past = new Set(['challenge', 'action', 'outcome']);
+const future = new Set(['reflection', 'improvement', 'aspiration']);
 
 export function countStoryCharacters(text = '') {
   return Array.from(text.replace(/\s/gu, '')).length;
@@ -26,7 +44,7 @@ const shorterPhrases = new Map([
   ['下次我會對照同一段距離的秒數，看看差異出在哪裡', '下次我會比對同一段距離的秒數'],
   ['我回看影片，把注意力放在起跑後的前幾步', '我回看起跑後前幾步的影片'],
   ['我分開練習插竿與起跳，再把兩個動作接起來', '我先分開練插竿和起跳，再連起來練'],
-  ['下次我會先使用同一個助跑起點，再比對幾次踩到的步點', '下次我會固定助跑起點，比對每次步點'],
+  ['下次我會先使用同一個助跑起點，再比對幾次踩到的步點', '下次我會固定助跑起點，比對幾次步點'],
   ['下次我會請同學從側面錄下插竿到起跳的片段，方便課後回看', '下次我會請同學側拍插竿到起跳的片段'],
   ['我想從影片找出落點差異較大的兩次，比對它們的出手動作', '我想回看落點差異較大的兩次，比對出手'],
   ['下次記錄距離時，我也會註明推擲後的腳步情形', '下次記距離時，我也會寫下推擲後的腳步'],
@@ -39,30 +57,35 @@ function clean(value) {
 }
 
 function keyOf(text) {
-  return text.toLowerCase().replace(/[^\p{Letter}\p{Number}]/gu, '');
+  return text.normalize('NFKC').toLowerCase().replace(/[\s。！？!?，、]/gu, '');
 }
 
 function storyParts(sections) {
-  const found = new Set();
-  const parts = {};
-  for (const id of ['overview', 'challenge', 'action', 'outcome', 'reflection']) {
-    const section = sections.find(item => item?.id === id);
-    const sentences = clean(section?.text).split(/[。！？!?]+/u);
-    parts[id] = sentences.flatMap(sentence => {
-      const raw = sentence.trim().replace(/[，、：；,:;]+$/u, '');
-      const key = keyOf(raw);
-      if (!key || found.has(key)) return [];
+  const parts = new Map();
+  for (const id of ['overview', 'role', ...orders[0]]) {
+    for (const section of sections.filter(item => item?.id === id)) {
+      for (const sentence of clean(section.text).split(/[。！？!?]+/u)) {
+        const text = sentence.trim().replace(/[，、：；,:;]+$/u, '');
+        if (!/[\p{Letter}\p{Number}]/u.test(text)) continue;
 
-      found.add(key);
-      const text = narrativePhrases.get(raw) ?? raw;
-      return [{ id, text }];
-    });
-  }
-
-  if (parts.action.length > 1 && /^(?:我(?:擔任|負責)|我的練習重點是)/u.test(parts.action[0].text)) {
-    parts.role = { ...parts.action.shift(), id: 'role' };
+        const stage = id === 'action' && /^(?:我(?:擔任|負責)|我的練習重點是)/u.test(text) && !parts.has('role') ? 'role' : id;
+        if (!parts.has(stage)) parts.set(stage, { id: stage, text });
+      }
+    }
   }
   return parts;
+}
+
+function noteParts(notes) {
+  const found = new Set();
+  return notePriority.flatMap(id => {
+    const text = clean(notes?.[id]);
+    const key = keyOf(text);
+    if (!/[\p{Letter}\p{Number}]/u.test(text) || found.has(key) || countStoryCharacters(text) > NOTE_LIMIT) return [];
+
+    found.add(key);
+    return [{ id, text, note: true }];
+  });
 }
 
 function shorten(text) {
@@ -72,75 +95,128 @@ function shorten(text) {
     .replace(/^下次我會先/u, '下次我會');
 }
 
-function scene(subject, context) {
+function scene(subject, context, variant) {
   if (!subject && !context) return '';
   const setting = context === '日常訓練' && subject ? '訓練' : context;
   const space = /^\d/u.test(subject) ? ' ' : '';
-  if (setting) return `在${space}${subject.includes(setting) ? subject : `${subject}${setting}`}中，`;
-  if (subject.endsWith('公尺')) return `跑${space}${subject}時，`;
-  return `在${space}${subject}項目中，`;
+  if (setting) {
+    const location = subject.includes(setting) ? subject : `${subject}${setting}`;
+    return variant % 2 ? `${location}時，` : `在${space}${location}中，`;
+  }
+  if (subject.endsWith('公尺')) return variant % 2 ? `跑${space}${subject}的過程中，` : `跑${space}${subject}時，`;
+  return variant % 2 ? `${subject}項目中，` : `在${space}${subject}項目中，`;
 }
 
 const practiceAction = /練習|訓練|來練|拆開練|排練|對練/u;
 const practiceScene = /(?:練習|訓練|排練|對練)(?:時|中|前|後)/u;
 const formalContext = /比賽|競賽|測驗/u;
-const firstPersonAction = /^我(?!(?:的|們|自己))/u;
+const mergeableOutcome = /^我(?=完成|保留|留存|留下|整理|收集|展示|展出|分享|記下|把)/u;
+const roleType = /^我擔任(?=校隊選手|個人參賽選手|訓練搭檔|訓練紀錄員)/u;
 
-function render(parts, subject, context, compact = false) {
-  const anchor = parts.find(({ id }) => id === 'challenge' || id === 'action' || id === 'outcome');
-  const sentences = [];
-  for (const part of parts) {
-    const { id } = part;
-    let text = compact ? shorten(part.text) : part.text;
-    if (id === 'role') text = text.replace(/^我擔任(?=校隊選手|個人參賽選手|訓練搭檔|訓練紀錄員)/u, '我是');
-
-    if (part === anchor) {
-      const alreadySet = formalContext.test(text) || practiceScene.test(text);
-      const trainingInstead = formalContext.test(context) && practiceAction.test(text);
-      if (!alreadySet && (!trainingInstead || id === 'action')) {
-        const setting = trainingInstead ? '訓練' : context;
-        if (setting || !keyOf(text).includes(keyOf(subject))) text = `${scene(subject, setting)}${text}`;
-      }
-    }
-    if (id === 'action' && anchor?.id === 'challenge' && formalContext.test(context)
-      && practiceAction.test(text) && !practiceScene.test(text)) {
-      text = `訓練時，${text}`;
-    }
-
-    const previous = sentences.at(-1);
-    if (id === 'outcome' && previous?.id === 'action' && firstPersonAction.test(text)
-      && /^我/u.test(previous.text) && !/[，、]/u.test(previous.text) && !/[，、]/u.test(text)
-      && countStoryCharacters(previous.text + text) < 42) {
-      previous.text += `，也${text.replace(firstPersonAction, '')}`;
-    } else {
-      sentences.push({ id, text });
-    }
-  }
-  return sentences.map(({ text }) => `${text.replace(/[.。]+$/u, '')}。`).join('');
+function outcomeConflicts(copy, note) {
+  if (!copy || !note) return false;
+  return (/^我完成/u.test(copy) && /(?:沒有|没|沒|尚未|還沒|未能)完成/u.test(note))
+    || (/成功過竿/u.test(copy) && /(?:沒有|没|沒|無法|未能)過竿|(?:零|(?<!\d)0)\s*次過竿/u.test(note));
 }
 
-export function composeStory({ sections = [], sportLabel, eventLabel, contextLabel } = {}) {
+function nounDetail(text) {
+  return countStoryCharacters(text) <= 18 && !/^[+-]?[\d０-９]|[，、。！？!?；;：:（）]|我|還沒|沒有|未能|不曾/u.test(text)
+    && /(?:標記|路線|起點|終點|位置|場地|影片|表格|跑道|背號|號碼布|公尺|秒|公斤|高度)$/u.test(text);
+}
+
+function phrase({ id, text, note }, variant, compact, unframed) {
+  if (note) return text;
+  let line = variant % 2 ? text : narrativePhrases.get(text) ?? text;
+  if (id === 'role' && variant % 2 === 0) line = line.replace(roleType, '我是');
+  if (future.has(id) && variant % 2) {
+    line = line.replace(/^下次/u, '下一次').replace(/^我希望/u, '我期望');
+  }
+  if (future.has(id) && variant % 3 === 2) {
+    line = line.replace(/^下次我會/u, '下一次，我會').replace(/^我打算/u, '我計畫');
+  }
+  if (unframed && variant % 2 && line === text && !narrativePhrases.has(text) && !roleType.test(text)) {
+    line = future.has(id) ? `接下來，${line.replace(/^接下來[，,]?/u, '')}` : `這次，${line.replace(/^這次[，,]?/u, '')}`;
+  }
+  return compact ? shorten(line) : line;
+}
+
+function terminated(text) {
+  return /[。！？.!?…][」』”’]*$/u.test(text) ? text : `${text}。`;
+}
+
+function render(parts, subject, context, variant, compact = false) {
+  const anchor = parts.find(({ id, note, text }) => past.has(id) && !note && !formalContext.test(text)
+    && !practiceScene.test(text) && (!formalContext.test(context) || !practiceAction.test(text)));
+  const firstAction = parts.find(({ id, note }) => id === 'action' && !note);
+  const focal = anchor ?? firstAction;
+  const sentences = [];
+  for (const part of parts) {
+    const { id, note } = part;
+    let prefix = '';
+    if (part === focal) {
+      const alreadySet = formalContext.test(part.text) || practiceScene.test(part.text);
+      const trainingInstead = formalContext.test(context) && practiceAction.test(part.text);
+      if (!alreadySet && (!trainingInstead || id === 'action')) {
+        const setting = trainingInstead ? '訓練' : context;
+        if (setting || !keyOf(part.text).includes(keyOf(subject))) prefix = scene(subject, setting, variant);
+      }
+    }
+    if (!note && id === 'action' && anchor && part !== focal && formalContext.test(context)
+      && practiceAction.test(part.text) && !practiceScene.test(part.text)) {
+      prefix = '訓練時，';
+    }
+    const text = prefix + phrase(part, variant, compact, parts.length === 1 && !prefix);
+
+    const previous = sentences.at(-1);
+    if (note && previous?.id === id && !previous.note && nounDetail(text)) {
+      previous.text += `（${text}）`;
+    } else if (!note && !previous?.note && variant % 2 === 0 && id === 'outcome' && previous?.id === 'action' && mergeableOutcome.test(text)
+      && /^我/u.test(previous.text) && !/[，、]/u.test(previous.text) && !/[，、]/u.test(text)
+      && countStoryCharacters(previous.text + text) < 42) {
+      previous.text += `，也${text.replace(mergeableOutcome, '')}`;
+    } else {
+      sentences.push({ id, text, note });
+    }
+  }
+  return sentences.map(({ text }) => terminated(text)).join('');
+}
+
+export function composeStory({ sections = [], sportLabel, eventLabel, contextLabel, variant = 0, notes = {} } = {}) {
   const subject = clean(eventLabel) || clean(sportLabel);
   const context = clean(contextLabel);
+  const index = Number.isSafeInteger(variant) ? ((variant % STORY_VARIANT_COUNT) + STORY_VARIANT_COUNT) % STORY_VARIANT_COUNT : 0;
+  const order = [...setup, ...orders[index]];
   const parts = storyParts(sections);
-  const main = [parts.overview[0], parts.challenge[0], parts.action[0], parts.outcome[0], parts.reflection[0]].filter(Boolean);
-  const withRole = parts.role ? [parts.role, ...main] : main;
+  const authorNotes = noteParts(notes);
+  const found = new Set(authorNotes.map(({ text }) => keyOf(text)));
+  const outcomeNote = authorNotes.find(({ id }) => id === 'outcome');
+  const available = copyPriority.flatMap(id => {
+    const part = parts.get(id);
+    if (!part || (id === 'outcome' && outcomeConflicts(part.text, outcomeNote?.text)) || found.has(keyOf(part.text))) return [];
+
+    found.add(keyOf(part.text));
+    return [part];
+  });
+  const ordered = items => [...items].sort((first, second) => order.indexOf(first.id) - order.indexOf(second.id)
+    || Number(Boolean(first.note)) - Number(Boolean(second.note)));
+  const fits = text => countStoryCharacters(text) <= STORY_LIMIT;
+  const full = [...available, ...authorNotes];
   const attempts = [
-    [withRole, subject, context, false],
-    [withRole, subject, context, true],
-    [main, subject, context, true],
-    [main, '', '', true],
+    [full, subject, context, false],
+    [full, subject, context, true],
+    [full.filter(part => part.id !== 'role' || part.note), subject, context, true],
+    [full.filter(part => part.id !== 'role' || part.note), '', '', true],
   ];
-  for (const attempt of attempts) {
-    const text = render(...attempt);
-    if (countStoryCharacters(text) <= STORY_LIMIT) return text;
+  for (const [items, label, setting, compact] of attempts) {
+    const text = render(ordered(items), label, setting, index, compact);
+    if (fits(text)) return text;
   }
 
-  let remaining = main;
-  for (const id of ['overview', 'reflection', 'outcome', 'challenge', 'action']) {
-    remaining = remaining.filter(part => part.id !== id);
-    const text = render(remaining, '', '', true);
-    if (countStoryCharacters(text) <= STORY_LIMIT) return text;
+  const selected = [];
+  for (const part of [...authorNotes, ...available]) {
+    const draft = render(ordered([...selected, part]), '', '', index, true);
+    if (fits(draft)) selected.push(part);
   }
-  return '';
+  const framed = render(ordered(selected), subject, context, index, true);
+  return fits(framed) ? framed : render(ordered(selected), '', '', index, true);
 }
