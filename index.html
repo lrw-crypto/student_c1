@@ -3,12 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="給高中生與體育班使用的多元表現小幫手。點選訓練或比賽經歷，自動產生標題與內文，加入照片並匯出 PDF 和 Word。">
+  <meta name="description" content="給高中生與體育班使用的多元表現小幫手。點選項、看範例、補一句話，完成「過程→遇到問題→如何解決→反思→下次改進」，產生 A4 成果與 100 字簡述，匯出 PDF 和 Word。">
   <meta name="theme-color" content="#f2f5fa">
   <title>多元表現小幫手｜高中・體育班</title>
   <link rel="stylesheet" href="./styles.css?v=2">
   <link rel="stylesheet" href="./sports.css?v=4">
-  <script type="module" src="./src/app.js?v=6"></script>
+  <link rel="stylesheet" href="./cycle.css?v=1">
+  <script type="module" src="./src/app.js?v=9"></script>
 </head>
 <body>
   <header class="topbar">
@@ -27,19 +28,15 @@
   <main class="shell">
     <section class="intro">
       <div class="intro-copy">
-        <h1>把訓練和比賽寫成成果</h1>
-        <p>選項目、做法和成果，系統會產生標題與 100 字內的歷程。</p>
+        <h1>把訓練和比賽寫成多元表現</h1>
+        <p>點選項、看範例、補一句話。寫完「過程 → 遇到問題 → 如何解決 → 反思 → 下次改進」，系統幫你排成 A4 成果和 100 字簡述。</p>
       </div>
-      <div class="intro-actions"><button class="button button--outline" id="example" type="button">看項目範例</button></div>
+      <div class="intro-actions"><button class="button button--outline" id="example" type="button">看完整範例</button></div>
     </section>
 
     <div class="workspace">
       <section class="editor card" aria-label="編輯學習成果">
-        <nav class="steps" aria-label="製作步驟" id="steps">
-          <button class="step" data-step="0" type="button"><span class="step-index">1</span><span>選項目</span></button>
-          <button class="step" data-step="1" type="button"><span class="step-index">2</span><span>選經歷</span></button>
-          <button class="step" data-step="2" type="button"><span class="step-index">3</span><span>照片與定稿</span></button>
-        </nav>
+        <nav class="steps" aria-label="製作步驟" id="steps"></nav>
         <form class="panel" id="panel" autocomplete="off" novalidate></form>
         <footer class="panel-footer" id="panel-footer"></footer>
       </section>
@@ -73,7 +70,7 @@
         </footer>
       </section>
     </div>
-    <footer class="site-footer">資料和照片只儲存在目前的瀏覽器。下載檔案後，可備份或交件。</footer>
+    <footer class="site-footer">資料和照片只儲存在目前的瀏覽器。下載檔案後，可備份或交件。寫法參考作伙學「六大指引」；上傳規定以學校公告為準。</footer>
   </main>
   <dialog id="confirm-dialog" class="confirm-dialog" aria-labelledby="confirm-title" aria-describedby="confirm-message">
     <form method="dialog">
@@ -87,7 +84,7 @@
   </dialog>
   <dialog id="sample-dialog" class="sample-dialog" aria-labelledby="sample-title" aria-describedby="sample-description">
     <form method="dialog">
-      <h2 id="sample-title">選一份項目範例</h2>
+      <h2 id="sample-title">選一份完整範例</h2>
       <p id="sample-description"></p>
       <div class="sample-options" id="sample-options"></div>
       <div class="sample-actions"><button class="button button--outline" value="cancel" autofocus>取消</button></div>

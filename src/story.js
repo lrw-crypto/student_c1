@@ -2,20 +2,20 @@ export const STORY_LIMIT = 100;
 const NOTE_LIMIT = 50;
 
 const orders = [
-  ['challenge', 'action', 'outcome', 'reflection', 'improvement', 'aspiration'],
-  ['action', 'challenge', 'outcome', 'improvement', 'reflection', 'aspiration'],
-  ['outcome', 'challenge', 'action', 'aspiration', 'reflection', 'improvement'],
-  ['challenge', 'outcome', 'action', 'reflection', 'aspiration', 'improvement'],
-  ['action', 'outcome', 'challenge', 'aspiration', 'improvement', 'reflection'],
-  ['outcome', 'action', 'challenge', 'improvement', 'aspiration', 'reflection'],
+  ['action', 'challenge', 'solve', 'outcome', 'improvement', 'reflection', 'aspiration'],
+  ['challenge', 'solve', 'action', 'outcome', 'improvement', 'reflection', 'aspiration'],
+  ['action', 'challenge', 'solve', 'outcome', 'reflection', 'improvement', 'aspiration'],
+  ['challenge', 'action', 'solve', 'outcome', 'improvement', 'reflection', 'aspiration'],
+  ['action', 'challenge', 'solve', 'outcome', 'improvement', 'aspiration', 'reflection'],
+  ['challenge', 'action', 'solve', 'outcome', 'improvement', 'aspiration', 'reflection'],
 ];
 
 export const STORY_VARIANT_COUNT = orders.length;
 
 const setup = ['overview', 'type', 'sport', 'event', 'context', 'role'];
-const notePriority = ['outcome', 'improvement', 'reflection', 'aspiration', 'action', 'challenge', 'event', 'context', 'sport', 'role', 'type'];
-const copyPriority = ['action', 'outcome', 'improvement', 'challenge', 'aspiration', 'reflection', 'overview', 'role'];
-const past = new Set(['challenge', 'action', 'outcome']);
+const notePriority = ['outcome', 'solve', 'improvement', 'reflection', 'aspiration', 'action', 'challenge', 'event', 'context', 'sport', 'role', 'type'];
+const copyPriority = ['challenge', 'solve', 'outcome', 'improvement', 'action', 'reflection', 'aspiration', 'overview', 'role'];
+const past = new Set(['challenge', 'solve', 'action', 'outcome']);
 const future = new Set(['reflection', 'improvement', 'aspiration']);
 
 export function countStoryCharacters(text = '') {
@@ -199,7 +199,8 @@ export function composeStory({ sections = [], sportLabel, eventLabel, contextLab
   });
   const ordered = items => [...items].sort((first, second) => order.indexOf(first.id) - order.indexOf(second.id)
     || Number(Boolean(first.note)) - Number(Boolean(second.note)));
-  const fits = text => countStoryCharacters(text) <= STORY_LIMIT;
+  // 學習歷程系統的簡述上限 100 字，標點和空白都算。
+  const fits = text => Array.from(text).length <= STORY_LIMIT;
   const full = [...available, ...authorNotes];
   const attempts = [
     [full, subject, context, false],
