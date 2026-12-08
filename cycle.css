@@ -1,0 +1,412 @@
+/* 學習循環：步驟列、完成度、範例框、必填短句 */
+.steps {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.step {
+  min-height: 42px;
+  justify-content: flex-start;
+  padding: 6px 8px;
+  font-size: .86rem;
+}
+
+.step.is-core .step-label {
+  font-weight: 800;
+}
+
+.step.is-done:not([aria-current="step"]) .step-index {
+  background: #dcefe3;
+  color: #1f6a45;
+}
+
+.cycle-strip {
+  margin: -6px 0 18px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #f7f9fd;
+}
+
+.cycle-strip-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: .9rem;
+}
+
+.cycle-strip-top strong {
+  white-space: nowrap;
+  color: var(--green-deep);
+}
+
+.cycle-strip progress,
+.completion progress {
+  flex: 1;
+  height: 8px;
+  accent-color: var(--green);
+}
+
+.cycle-chain {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cycle-chain li {
+  position: relative;
+}
+
+.cycle-chain li + li::before {
+  content: "→";
+  position: absolute;
+  left: -14px;
+  top: 3px;
+  color: var(--muted);
+  font-size: .8rem;
+}
+
+.cycle-link {
+  padding: 2px 9px;
+  border: 1px solid #ead4a7;
+  border-radius: 999px;
+  background: #fff8ea;
+  color: #6c4a10;
+  font-size: .8rem;
+  font-weight: 700;
+}
+
+.cycle-link.is-done {
+  border-color: #b8d8c3;
+  background: #eaf6ee;
+  color: #1f6a45;
+}
+
+.cycle-link.is-here {
+  box-shadow: 0 0 0 2px #9db4dc;
+}
+
+.required-tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: #fde7da;
+  color: #8c3a1f;
+  font-size: .72rem;
+  font-weight: 750;
+  vertical-align: 2px;
+}
+
+.stage-context {
+  margin: -10px 0 14px;
+  color: var(--muted);
+  font-size: .85rem;
+}
+
+.tip.recall {
+  margin-bottom: 4px;
+}
+
+.stage-choice {
+  margin-top: 6px;
+}
+
+.stage-choice .chip {
+  font-size: .95rem;
+}
+
+.stage-note {
+  margin-top: 16px;
+}
+
+.stage-help {
+  margin: -4px 0 6px;
+}
+
+.stage-note textarea {
+  display: block;
+  width: 100%;
+  min-height: 70px;
+  padding: 9px 12px;
+  border: 1.5px solid #9fb3d6;
+  border-radius: 9px;
+  background: #fff;
+  color: var(--ink);
+  font-size: 1rem;
+  line-height: 1.55;
+  resize: vertical;
+}
+
+.stage-note textarea::placeholder {
+  color: #7a879b;
+}
+
+.choice-note-counter.is-ready {
+  color: #1f6a45;
+  font-weight: 700;
+}
+
+.example-box {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  margin-top: 10px;
+  padding: 9px 12px;
+  border: 1px dashed #e0c587;
+  border-radius: 9px;
+  background: #fff8e8;
+  color: #5b4520;
+  font-size: .9rem;
+}
+
+.example-tag {
+  flex: none;
+  padding: 1px 8px;
+  border-radius: 6px;
+  background: #f4dfa9;
+  color: #6c4a10;
+  font-size: .75rem;
+  font-weight: 800;
+}
+
+.type-hint {
+  margin: -3px 0 9px;
+}
+
+.completion {
+  margin-bottom: 18px;
+  padding: 13px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fbfcfe;
+}
+
+.completion-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.completion-top h3 {
+  white-space: nowrap;
+  font-size: 1.1rem;
+}
+
+.completion-label {
+  margin: 11px 0 6px;
+  color: var(--muted);
+  font-size: .82rem;
+  font-weight: 700;
+}
+
+.completion-chain {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.completion-chain li {
+  position: relative;
+}
+
+.completion-chain li + li::before {
+  content: "›";
+  position: absolute;
+  left: -13px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #8aa0c4;
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+
+.completion-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  height: 100%;
+  padding: 8px;
+  border: 1.5px solid #ead4a7;
+  border-radius: 10px;
+  background: #fff8ea;
+  text-align: start;
+  line-height: 1.3;
+}
+
+.completion-item.is-done {
+  border-color: #b8d8c3;
+  background: #eef8f1;
+}
+
+.completion-item strong {
+  font-size: .88rem;
+}
+
+.completion-item small {
+  color: var(--muted);
+  font-size: .72rem;
+}
+
+.completion-mark {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #e8c46e;
+  color: #4a3405;
+  font-size: .75rem;
+  font-weight: 800;
+}
+
+.completion-item.is-done .completion-mark {
+  background: #2f7650;
+  color: #fff;
+}
+
+.completion-others {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.completion-chip {
+  padding: 3px 11px;
+  border: 1px solid #ead4a7;
+  border-radius: 999px;
+  background: #fff8ea;
+  font-size: .8rem;
+  font-weight: 650;
+}
+
+.completion-chip.is-done {
+  border-color: #b8d8c3;
+  background: #eef8f1;
+  color: #1f6a45;
+}
+
+.brief-field textarea {
+  min-height: 110px;
+  font-size: 1rem;
+  line-height: 1.7;
+}
+
+.brief-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.brief-count {
+  color: var(--green-deep);
+  font-weight: 750;
+  font-size: .9rem;
+}
+
+.brief-count.is-over {
+  color: #b13a24;
+}
+
+.brief-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.check-list {
+  display: grid;
+  gap: 7px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.check-list label {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  font-size: .93rem;
+  line-height: 1.5;
+}
+
+.check-list input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 3px;
+  accent-color: var(--green);
+}
+
+.spec-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: .88rem;
+}
+
+.spec-table th,
+.spec-table td {
+  padding: 7px 9px;
+  border-bottom: 1px solid var(--line);
+  text-align: start;
+  vertical-align: top;
+}
+
+.spec-table th {
+  width: 26%;
+  background: #eef2fa;
+  white-space: nowrap;
+}
+
+.final-downloads {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+@media (max-width: 780px) {
+  .completion-chain {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+
+  .completion-chain li + li::before {
+    display: none;
+  }
+
+  .completion-item {
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .completion-item small {
+    margin-left: auto;
+  }
+}
+
+@media (max-width: 430px) {
+  .step {
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    min-height: 48px;
+    font-size: .74rem;
+  }
+
+  .cycle-chain {
+    gap: 4px 16px;
+  }
+}

@@ -1,13 +1,16 @@
-import { PROJECT_TYPES, getProjectType, generateReport, DEFAULT_PROMPTS } from './writing.js';
+import { PROJECT_TYPES, getProjectType } from './writing.js';
 import { SPORT_PROFILES, getSportProfile } from './sports.js?v=2';
-import { EXAMPLES } from './examples.js?v=3';
+import { EXAMPLES } from './examples.js?v=4';
 import { CONTEXT_OPTIONS, EVIDENCE_OPTIONS, getContextLabel, getEventOptions, getEventLabel, getEvidenceLabel } from './events.js';
 import { generateTitle } from './titles.js?v=2';
-import { composeStory, countStoryCharacters, STORY_LIMIT, STORY_VARIANT_COUNT } from './story.js?v=2';
+import { composeStory, countStoryCharacters, STORY_VARIANT_COUNT } from './story.js?v=4';
 import { getReflectionOptions } from './reflections.js';
 import { clearDraft, loadDraft, preparePhoto, saveDraft } from './storage.js';
 import { downloadDocx } from './docx.js?v=2';
 import { downloadPdf } from './pdf.js?v=2';
+import {
+  STEPS, STAGES, STAGE_KEYS, NOTE_MIN, SOLVE_OPTIONS, STATUS_OPTIONS, stageExample, UPLOAD_SPECS, CHECK_ITEMS, TYPE_HINTS,
+} from './cycle.js?v=1';
 
 const themes = {
   green: { accent: '#24634e' },
@@ -20,33 +23,28 @@ const defaultState = {
   role: '', focus: '', action: '', challengeChoice: '', challenge: '', outcomeChoice: '', outcome: '',
   reflectionChoice: '', reflection: '', improvementChoice: '', aspirationChoice: '', narrative: '', photos: [], layout: 'text-first',
   theme: 'blue', finalSections: null, sample: '', choiceNotes: {}, storyVariant: 0,
+  solveChoice: '', statusChoice: '', stageNotes: {}, brief: '', briefEdited: false, checks: {},
 };
+const BRIEF_LIMIT = 100;
 const maxPhotos = 6;
 const noteLimit = 50;
-const noteFields = {
-  sport: 'sport', event: 'event', type: 'type', context: 'context', role: 'role', focus: 'action',
-  challengeChoice: 'challenge', outcomeChoice: 'outcome', reflectionChoice: 'reflection',
-  improvementChoice: 'improvement', aspirationChoice: 'aspiration',
+const outcomeStep = STEPS.findIndex(step => step.id === 'outcomeChoice');
+const finalStep = STEPS.length - 1;
+const scopedChoices = ['context', 'role', 'aspirationChoice'];
+const choiceNoteFields = { sport: 'sport', event: 'event', type: 'type', context: 'context', role: 'role', aspirationChoice: 'aspiration' };
+const HEADINGS = {
+  overview: '經歷摘要', action: '學習過程', challenge: '遇到的問題', solve: '我怎麼解決',
+  outcome: '成果與證據', reflection: '我的反思', improvement: '下次改進', aspiration: '未來期許',
 };
-const storySection = { id: 'story', heading: '我的學習歷程' };
-const experienceChoices = ['context', 'role', 'focus', 'challengeChoice', 'outcomeChoice', 'reflectionChoice', 'improvementChoice', 'aspirationChoice'];
-const sectionDefaults = [
-  { id: 'overview', heading: '經歷摘要' },
-  { id: 'action', heading: '我做了什麼' },
-  { id: 'challenge', heading: '遇到的問題' },
-  { id: 'outcome', heading: '成果與證據' },
-  { id: 'reflection', heading: '我的反思' },
-  { id: 'improvement', heading: '改進做法' },
-  { id: 'aspiration', heading: '未來期許' },
-];
 const ui = Object.fromEntries(
   ['panel', 'panel-footer', 'paper', 'steps', 'save-status', 'preview-summary', 'layout', 'themes',
     'download-word', 'download-pdf', 'story-variant', 'reset', 'example', 'toast', 'confirm-dialog', 'confirm-title',
     'confirm-message', 'confirm-action', 'sample-dialog', 'sample-description', 'sample-options'].map(id => [id, document.getElementById(id)]),
 );
+
 function newDraft(values = {}) {
   return {
-    ...defaultState, photos: [], choiceNotes: {},
+    ...defaultState, photos: [], choiceNotes: {}, stageNotes: {}, checks: {},
     storyVariant: Math.floor(Math.random() * STORY_VARIANT_COUNT), ...values,
   };
 }
@@ -68,10 +66,25 @@ function clean(value) {
   return String(value ?? '').trim();
 }
 
+function sentence(value) {
+  const text = clean(value).replace(/\s*\n\s*/gu, '');
+  if (!text) return '';
+  return /[。！？!?…][」』”’）】]*$/u.test(text) ? text : `${text.replace(/[，、,：:；;]+$/u, '')}。`;
+}
+
+function allCharacters(text = '') {
+  return Array.from(String(text)).length;
+}
+
 function sportLabel() {
   return state.sport === 'other'
     ? clean(state.customSport)
     : state.sport === 'general-track' ? '田徑' : getSportProfile(state.sport)?.label ?? '';
+}
+
+function eventLabel() {
+  const label = getEventLabel(state.sport, state.event);
+  return state.sport === 'other' ? sportLabel() || label : label;
 }
 
 function activeProfile() {
@@ -84,81 +97,106 @@ function finalChoices(profile = activeProfile()) {
   return { ...options, improvement: { ...profile.copy.reflection, ...options.improvement } };
 }
 
+function stageOptions(key, profile = activeProfile(), guidance = finalChoices(profile)) {
+  return {
+    focus: profile.focuses,
+    challengeChoice: profile.challenges,
+    solveChoice: Object.keys(SOLVE_OPTIONS),
+    outcomeChoice: profile.outcomes,
+    reflectionChoice: Object.keys(guidance.reflection),
+    improvementChoice: Object.keys(guidance.improvement),
+    statusChoice: Object.keys(STATUS_OPTIONS),
+  }[key] ?? [];
+}
+
 function noteKey(key) {
-  const scope = experienceChoices.includes(key) ? [state.sport, state.event, state.type]
+  const scope = scopedChoices.includes(key) ? [state.sport, state.event, state.type]
     : key === 'event' ? [state.sport] : [];
   return JSON.stringify([key, ...scope, state[key]]);
 }
 
-function activeNotes() {
-  return Object.fromEntries(Object.entries(noteFields).flatMap(([key, id]) => {
-    const text = state[key] && clean(state.choiceNotes[noteKey(key)]);
-    return text ? [[id, text]] : [];
-  }));
+function choiceNote(key) {
+  return state[key] ? sentence(state.choiceNotes[noteKey(key)]) : '';
 }
 
-function guidedSections(base, guidance, notes = {}) {
-  const sections = [...base];
-  for (const id of ['reflection', 'improvement', 'aspiration']) {
-    const choice = state[`${id}Choice`];
-    if (Object.hasOwn(guidance[id], choice) && !sections.some(section => section.id === id)) {
-      const { heading } = sectionDefaults.find(section => section.id === id);
-      sections.push({ id, heading, text: guidance[id][choice] });
-    }
-  }
-  for (const [id, text] of Object.entries(notes)) {
-    const sectionId = ['sport', 'event', 'type', 'context'].includes(id) ? 'overview' : id === 'role' ? 'action' : id;
-    const existing = sections.find(section => section.id === sectionId);
-    const detail = /[。！？!?]$/u.test(text) ? text : `${text}。`;
-    if (existing && !existing.text.includes(text)) {
-      sections[sections.indexOf(existing)] = { ...existing, text: `${existing.text}
-${detail}` };
-    } else if (!existing) {
-      const { heading } = sectionDefaults.find(section => section.id === sectionId);
-      sections.push({ id: sectionId, heading, text: detail });
-    }
-  }
-  return sections;
+function stageNote(key) {
+  return String(state.stageNotes?.[key] ?? '');
 }
 
-function report(variant = state.storyVariant) {
+/* ---------- 把點選和短句組成段落 ---------- */
+function cycleSections(profile = activeProfile()) {
+  const guidance = finalChoices(profile);
+  const copy = profile.copy ?? {};
+  const note = key => sentence(stageNote(key));
+  const roleLine = state.role ? `${copy.rolePrefix ?? '我負責'}${state.role}。` : '';
+  const setupNotes = ['type', 'sport', 'event', 'context', 'role'].map(choiceNote);
+  const parts = {
+    action: [roleLine, copy.focus?.[state.focus], note('focus'), ...setupNotes, sentence(state.action), state.mode === 'narrative' ? sentence(state.narrative) : ''],
+    challenge: [copy.challenge?.[state.challengeChoice], note('challengeChoice'), sentence(state.challenge)],
+    solve: [SOLVE_OPTIONS[state.solveChoice], note('solveChoice'), STATUS_OPTIONS[state.statusChoice]],
+    outcome: [copy.outcome?.[state.outcomeChoice], note('outcomeChoice'), sentence(state.outcome)],
+    reflection: [guidance.reflection[state.reflectionChoice], note('reflectionChoice'), sentence(state.reflection)],
+    improvement: [guidance.improvement[state.improvementChoice], note('improvementChoice')],
+    aspiration: [guidance.aspiration[state.aspirationChoice], choiceNote('aspirationChoice')],
+  };
+  return Object.entries(parts)
+    .map(([id, items]) => ({ id, heading: HEADINGS[id], text: [...new Set(items.filter(Boolean))].join('') }))
+    .filter(section => section.text);
+}
+
+// 簡述：問題與改進用通順的選項句，解決方法和成果優先用學生自己寫的那一句（比較具體、真實）。
+function generatedBrief(variant = state.storyVariant, profile = activeProfile()) {
+  const own = { solve: 'solveChoice', outcome: 'outcomeChoice' };
+  const sections = cycleSections(profile).map(section => {
+    const mine = own[section.id] && sentence(stageNote(own[section.id]));
+    return mine ? { ...section, text: mine } : section;
+  });
+  if (!sections.length) return '';
+  return composeStory({
+    sections,
+    sportLabel: sportLabel(),
+    eventLabel: eventLabel(),
+    contextLabel: getContextLabel(state.context),
+    variant,
+  });
+}
+
+function briefValue() {
+  return state.briefEdited ? state.brief : generatedBrief();
+}
+
+function categoryLabel() {
+  const category = getProjectType(state.type);
+  return state.type === 'custom' ? clean(state.customType) : category?.code ? category.label : '';
+}
+
+function report() {
   const profile = activeProfile();
-  const base = generateReport(state.mode === 'guided' ? { ...state, narrative: '', reflectionChoice: '' } : {
-    type: state.type, narrative: state.narrative,
-  }, profile);
-  const eventLabel = getEventLabel(state.sport, state.event);
+  const category = getProjectType(state.type);
   const sport = sportLabel();
+  const selectedEvent = eventLabel();
   const contextLabel = getContextLabel(state.context);
-  const categoryLabel = state.type === 'custom' ? clean(state.customType) : base.typeLabel;
+  const label = categoryLabel();
   const title = clean(state.title) || generateTitle({
     ...state,
     reflectionChoice: state.reflectionChoice || state.improvementChoice || state.aspirationChoice,
-    ...(state.mode === 'narrative' ? { focus: '', challengeChoice: '', outcomeChoice: '', reflectionChoice: '', role: '' } : {}),
-    sportLabel: sport,
-    eventLabel: state.sport === 'other' ? sport || eventLabel : eventLabel,
-    customType: state.type === 'custom' ? state.customType : '',
-    categoryLabel,
-    contextLabel,
-  });
-  const selectedEvent = state.sport === 'other' ? sport || eventLabel : eventLabel;
-  const subject = state.sport === 'sprint' && selectedEvent ? `${selectedEvent}短跑` : selectedEvent || sport;
-  const usesStory = state.mode === 'guided' && !state.finalSections && base.evidenceCount === 0;
-  const notes = state.mode === 'guided' ? activeNotes() : {};
-  const guided = state.mode === 'guided' && !state.finalSections
-    ? guidedSections(base.sections, finalChoices(profile), usesStory ? {} : notes) : base.sections;
-  const sections = usesStory ? [{ ...storySection, text: composeStory({
-    sections: guided,
     sportLabel: sport,
     eventLabel: selectedEvent,
+    customType: state.type === 'custom' ? state.customType : '',
+    categoryLabel: label,
     contextLabel,
-    variant,
-    notes,
-  }) }] : (state.finalSections ?? guided);
+  });
+  const subject = state.sport === 'sprint' && selectedEvent ? `${selectedEvent}短跑` : selectedEvent || sport;
+  const brief = clean(briefValue());
+  const sections = state.finalSections ?? [
+    ...(brief ? [{ id: 'overview', heading: HEADINGS.overview, text: brief }] : []),
+    ...cycleSections(profile),
+  ];
   return {
-    ...base,
-    usesStory,
-    typeLabel: [base.typeCode, categoryLabel].filter(Boolean).join(' '),
+    typeCode: category?.code ?? '',
+    typeLabel: [category?.code ?? '', label].filter(Boolean).join(' '),
     title,
+    brief,
     name: clean(state.name),
     department: [...new Set([clean(state.department), subject, contextLabel].filter(Boolean))].join('　·　'),
     date: clean(state.date),
@@ -169,6 +207,62 @@ function report(variant = state.storyVariant) {
   };
 }
 
+/* ---------- 完成度 ---------- */
+function noteReady(key) {
+  return countStoryCharacters(stageNote(key)) >= NOTE_MIN;
+}
+
+function validChoice(key, profile = activeProfile()) {
+  return stageOptions(key, profile).includes(state[key]);
+}
+
+function stepDone() {
+  const profile = activeProfile();
+  const stage = key => validChoice(key, profile) && noteReady(key);
+  const briefLength = allCharacters(clean(briefValue()));
+  return [
+    Boolean(state.type) && (state.type !== 'custom' || Boolean(clean(state.customType))) && (state.sport !== 'other' || Boolean(clean(state.customSport))),
+    stage('focus'),
+    stage('challengeChoice'),
+    stage('solveChoice') && validChoice('statusChoice', profile),
+    stage('outcomeChoice') && state.photos.length > 0,
+    stage('reflectionChoice'),
+    stage('improvementChoice'),
+    CHECK_ITEMS.every(([key]) => state.checks?.[key]) && briefLength > 0 && briefLength <= BRIEF_LIMIT,
+  ];
+}
+
+function percent(done = stepDone()) {
+  return Math.round(done.filter(Boolean).length / STEPS.length * 100);
+}
+
+function stripMarkup(done = stepDone()) {
+  const core = STEPS.map((step, index) => [step, index]).filter(([step]) => step.core);
+  return `<div class="cycle-strip-top"><strong>完成度 ${percent(done)}%</strong><progress value="${percent(done)}" max="100" aria-label="完成度"></progress></div>
+    <ol class="cycle-chain" aria-label="學習循環">${core.map(([step, index]) => `<li><button type="button" class="cycle-link${done[index] ? ' is-done' : ''}${index === state.step ? ' is-here' : ''}" data-goto="${index}">${done[index] ? '✓ ' : ''}${escape(step.title)}</button></li>`).join('')}</ol>`;
+}
+
+function renderNav(done = stepDone()) {
+  ui.steps.innerHTML = STEPS.map((step, index) => `<button class="step${done[index] ? ' is-done' : ''}${step.core ? ' is-core' : ''}" data-step="${index}" type="button"${index === state.step ? ' aria-current="step"' : ''}>
+    <span class="step-index">${done[index] && index !== state.step ? '✓' : index + 1}</span><span class="step-label">${escape(step.title)}</span></button>`).join('');
+}
+
+function refreshStatus() {
+  const done = stepDone();
+  renderNav(done);
+  const strip = document.getElementById('cycle-strip');
+  if (strip) strip.innerHTML = stripMarkup(done);
+  const summary = document.getElementById('completion-summary');
+  if (summary) summary.innerHTML = completionMarkup(done);
+  const briefCount = document.querySelector('[data-brief-count]');
+  if (briefCount) {
+    const length = allCharacters(clean(briefValue()));
+    briefCount.textContent = `已用 ${length}／${BRIEF_LIMIT} 字${length > BRIEF_LIMIT ? '，超過了，請刪短' : ''}`;
+    briefCount.classList.toggle('is-over', length > BRIEF_LIMIT);
+  }
+}
+
+/* ---------- 預覽 ---------- */
 function hasMaterial(data = report()) {
   return Boolean(clean(state.title) || data.sections.length || data.photos.length);
 }
@@ -176,7 +270,7 @@ function hasMaterial(data = report()) {
 function hasDraft() {
   return Object.keys(defaultState).some(key => {
     if (key === 'photos') return state.photos.length > 0;
-    if (key === 'choiceNotes') return Object.keys(state.choiceNotes).length > 0;
+    if (['choiceNotes', 'stageNotes', 'checks'].includes(key)) return Object.keys(state[key] ?? {}).length > 0;
     if (key === 'step' || key === 'storyVariant') return false;
     return state[key] !== defaultState[key];
   });
@@ -184,9 +278,7 @@ function hasDraft() {
 
 function sectionRows(data) {
   if (state.finalSections) return state.finalSections;
-  if (data.usesStory) return data.sections.length ? data.sections : [{ ...storySection, text: '' }];
-  const available = new Map(data.sections.map(section => [section.id, section]));
-  return sectionDefaults.map(section => available.get(section.id) ?? { ...section, text: '' });
+  return data.sections.length ? data.sections : [{ id: 'overview', heading: HEADINGS.overview, text: '' }];
 }
 
 const renderedMarkup = new WeakMap();
@@ -207,19 +299,21 @@ function renderPhotos(photos) {
 function preview() {
   const data = report();
   const { sections, photos } = data;
-  const count = countStoryCharacters(sections.map(section => section.text).join(''));
-  const over = count > STORY_LIMIT;
-  ui['preview-summary'].textContent = count ? `內文 ${count} 字${over ? ` · 建議精簡至 ${STORY_LIMIT} 字` : ''}` : '點選後同步更新';
+  const done = stepDone();
+  const briefLength = allCharacters(data.brief);
+  ui['preview-summary'].textContent = sections.length
+    ? `完成度 ${percent(done)}%　·　簡述 ${briefLength}／${BRIEF_LIMIT} 字`
+    : '點選後同步更新';
+  ui['preview-summary'].classList.toggle('over-limit', briefLength > BRIEF_LIMIT);
   for (const title of ui.panel.querySelectorAll('[data-generated-title]')) title.textContent = data.title;
   for (const label of ui.panel.querySelectorAll('[data-title-label]')) label.textContent = clean(state.title) ? '自訂標題' : '自動標題';
   for (const button of ui.panel.querySelectorAll('[data-auto-title]')) button.hidden = !clean(state.title);
-  ui['preview-summary'].classList.toggle('over-limit', over);
-  ui['story-variant'].disabled = !data.usesStory || !sections.length;
+  ui['story-variant'].disabled = state.briefEdited || Boolean(state.finalSections) || !data.brief;
   const hasContent = hasMaterial(data);
   const hasTopic = hasContent || Boolean(state.sport || state.type || state.context);
   ui.paper.style.setProperty('--paper-accent', data.theme.accent);
   ui.paper.classList.toggle('paper--empty', !hasContent);
-  ui.paper.classList.toggle('paper--story-only', !photos.length && sections.length === 1 && sections[0].id === storySection.id);
+  ui.paper.classList.remove('paper--story-only');
   const meta = [data.name, data.department, data.date].filter(Boolean).join('　·　');
   const text = section => `<section class="paper-section"><h3>${escape(section.heading)}</h3><p>${escape(section.text)}</p></section>`;
   const split = Math.ceil(sections.length / 2);
@@ -233,7 +327,7 @@ function preview() {
     left = `<div class="preview-empty" aria-hidden="true"><span></span><i></i><i></i><i></i><span></span><i></i><i></i></div>`;
     right = `<div class="preview-empty preview-empty--photo" aria-hidden="true"><svg width="27" height="27" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9" r="1.5"/><path d="m4 17 5-4 3 2 4-5 5 5"/></svg></div>`;
   }
-  const kicker = data.typeLabel || '多元學習成果';
+  const kicker = data.typeLabel || '多元表現';
   const header = `${kicker === data.title ? '' : `<p class="paper-kicker">${escape(kicker)}</p>`}<h2>${escape(hasTopic ? data.title : '你的成果標題')}</h2>${meta ? `<p class="paper-meta">${escape(meta)}</p>` : ''}`;
   if (!ui.paper.children.length) {
     ui.paper.innerHTML = '<header class="paper-header"></header><div class="paper-body"><div class="paper-column"></div><div class="paper-column"></div></div>';
@@ -245,7 +339,9 @@ function preview() {
       renderedMarkup.set(node, markup);
     }
   }
-  ui['download-word'].disabled = ui['download-pdf'].disabled = !hasContent || exporting || loadingPhotos;
+  const disabled = !hasContent || exporting || loadingPhotos;
+  ui['download-word'].disabled = ui['download-pdf'].disabled = disabled;
+  for (const button of ui.panel.querySelectorAll('[data-download]')) button.disabled = disabled;
   ui.layout.value = state.layout;
   for (const button of ui.themes.querySelectorAll('button')) {
     button.setAttribute('aria-pressed', String(state.theme === button.dataset.theme));
@@ -275,6 +371,7 @@ function notify(message) {
   toastTimer = window.setTimeout(() => { ui.toast.hidden = true; }, 4400);
 }
 
+/* ---------- 介面元件 ---------- */
 function field(key, label, options = {}) {
   const { placeholder = '', max = 80, value = state[key], multiline = false, hint = '' } = options;
   const attributes = `id="field-${key}" data-field="${key}" maxlength="${max}" placeholder="${escape(placeholder)}"${hint ? ` aria-describedby="hint-${key}"` : ''}`;
@@ -283,16 +380,16 @@ function field(key, label, options = {}) {
     : `<input ${attributes} type="text" value="${escape(value)}">`}${hint ? `<p class="field-hint" id="hint-${key}">${escape(hint)}</p>` : ''}</div>`;
 }
 
-function chips(key, options, label) {
+function chips(key, options, labelId) {
   if (!options?.length) return '';
   const buttons = options.map(option => {
     const { id, label: text } = typeof option === 'string' ? { id: option, label: option } : option;
     return `<button type="button" class="chip" data-choice="${key}" data-value="${escape(id)}" aria-pressed="${state[key] === id}">${escape(text)}</button>`;
   }).join('');
-  return `<div class="chipset" role="group" aria-label="${escape(label)}">${buttons}</div>`;
+  return `<div class="chipset" role="group" aria-labelledby="${labelId}">${buttons}</div>`;
 }
 
-function choiceNote(key, selected, prompt) {
+function optionalNote(key, selected, prompt) {
   if (!selected) return '';
   const id = `choice-note-${key}`;
   const note = String(state.choiceNotes[noteKey(key)] ?? '');
@@ -306,11 +403,12 @@ function choiceNote(key, selected, prompt) {
   </details>`;
 }
 
-function selectionGroup(key, options, label, { written = '', prompt = '' } = {}) {
+function selectionGroup(key, options, label, prompt = '') {
   if (!options?.length) return '';
   const selected = options.find(option => (typeof option === 'string' ? option : option.id) === state[key]);
-  return `<div class="selection-group"><span class="selection-heading">${label}${clean(written) ? ' <small class="field-hint">採用補寫內容</small>' : ''}</span>
-    ${chips(key, options, label)}${choiceNote(key, typeof selected === 'string' ? selected : selected?.label, prompt)}</div>`;
+  const labelId = `label-${key}`;
+  return `<div class="selection-group"><span class="selection-heading" id="${labelId}">${label}</span>
+    ${chips(key, options, labelId)}${optionalNote(key, typeof selected === 'string' ? selected : selected?.label, prompt)}</div>`;
 }
 
 function optionalFields(id, summary, body, open = false) {
@@ -328,6 +426,32 @@ function titleCard(data) {
     <strong data-generated-title>${escape(data.title)}</strong></div>`;
 }
 
+function exampleBox(example) {
+  return example ? `<div class="example-box"><span class="example-tag">範例</span><p>${escape(example)}</p></div>` : '';
+}
+
+function stageCounter(key) {
+  const length = countStoryCharacters(stageNote(key));
+  if (!length) return `0 / ${noteLimit} 字（至少 ${NOTE_MIN} 字）`;
+  return `${length} / ${noteLimit} 字${length < NOTE_MIN ? `（至少 ${NOTE_MIN} 字）` : ''}`;
+}
+
+function stageNoteField(key, label, help, example) {
+  const id = `stage-note-${key}`;
+  return `<div class="stage-note">
+    <label class="field-heading" for="${id}">${escape(label)}<span class="required-tag">必填</span></label>
+    ${help ? `<p class="field-hint stage-help">${escape(help)}</p>` : ''}
+    <textarea id="${id}" data-stage-note="${key}" rows="2" maxlength="200" placeholder="${escape(example ? `例如：${example}` : '寫一句你真的做過、看過的事')}" aria-describedby="${id}-count">${escape(stageNote(key))}</textarea>
+    <div class="choice-note-caption"><span class="choice-note-counter${noteReady(key) ? ' is-ready' : ''}" id="${id}-count" data-stage-count="${key}">${stageCounter(key)}</span></div>
+  </div>`;
+}
+
+function contextLine() {
+  const parts = [categoryLabel() && `${getProjectType(state.type)?.code ?? ''} ${categoryLabel()}`.trim(), eventLabel() || sportLabel(), getContextLabel(state.context)].filter(Boolean);
+  return parts.length ? `<p class="stage-context">這份成果：${escape(parts.join('｜'))}</p>` : '<p class="tip">還沒選多元表現類別。可以先寫，之後回到第 1 步補選。</p>';
+}
+
+/* ---------- 第 1 步：選項目 ---------- */
 function basicsPanel() {
   const choices = PROJECT_TYPES.filter(type => type.id !== 'custom').map(type => {
     return `<button type="button" class="choice" data-choice="type" data-value="${escape(type.id)}" aria-pressed="${state.type === type.id}"><span class="choice-code">${escape(type.code)}</span><strong>${escape(type.label)}</strong></button>`;
@@ -335,66 +459,71 @@ function basicsPanel() {
   const sports = SPORT_PROFILES.map(sport => `<button type="button" class="sport-choice" data-choice="sport" data-value="${escape(sport.id)}" aria-pressed="${state.sport === sport.id}"><strong>${escape(sport.label)}</strong><span class="sport-description">${escape(sport.description)}</span></button>`).join('');
   const eventOptions = getEventOptions(state.sport);
   const eventHeading = state.sport === 'sprint' ? '距離（選填）' : '細項（選填）';
-  const metadata = `${state.type === 'custom' ? field('customType', '自訂類別', { placeholder: '例如：校隊訓練紀錄', max: 35 }) : ''}
-    ${state.sport === 'other' ? field('customSport', '自訂運動項目', { placeholder: '例如：羽球雙打', max: 35 }) : ''}
-    <div class="field-row">
+  const profile = activeProfile();
+  const metadata = `<div class="field-row">
       ${field('name', '姓名', { placeholder: '例如：林同學', max: 32 })}
       ${field('department', '班級或校隊', { placeholder: '例如：高二體育班', max: 36 })}
     </div>
     ${field('date', '活動時間', { placeholder: '例如：高二下學期', max: 36 })}`;
-  return `${panelIntro('選這次想記錄的項目', '點選運動項目和活動類別，下一步選經歷。')}
+  return `${panelIntro('第 1 步｜選這次想記錄的項目', '先點多元表現類別，再點運動項目和場合。沒有運動項目也可以。')}
+    <div class="field"><div class="field-heading" id="activity-label">高中多元表現類別<span class="required-tag">必選</span></div>
+      <p class="field-hint type-hint">${escape(TYPE_HINTS)}</p>
+      <div class="choice-grid" role="group" aria-labelledby="activity-label">${choices}<button type="button" class="choice choice--custom" data-choice="type" data-value="custom" aria-pressed="${state.type === 'custom'}"><strong>自訂類別</strong></button></div>
+      ${state.type === 'custom' ? field('customType', '自訂類別', { placeholder: '例如：校隊訓練紀錄', max: 35 }) : ''}
+      ${state.type === 'summary' ? '<p class="tip">N 多元表現綜整心得：申請大學時以 800 字、3 張圖為限，用來串起高中三年的多元表現。這裡可以先把一段經歷整理好，當作綜整心得的素材。</p>' : ''}
+      ${optionalNote('type', state.type === 'custom' ? '自訂類別' : getProjectType(state.type)?.label, '例如：這是校慶的班際競賽')}
+    </div>
     <div class="field sport-field"><div class="field-heading" id="sport-label">運動項目（選填）</div>
       <div class="sport-grid" role="group" aria-labelledby="sport-label">${sports}</div>
-      ${choiceNote('sport', getSportProfile(state.sport)?.label, '例如：我從高一開始練習這個項目')}
-      ${eventOptions.length ? `<div class="event-options"><div class="field-heading">${eventHeading}</div>${chips('event', eventOptions, eventHeading)}${choiceNote('event', getEventLabel(state.sport, state.event), state.sport === 'sprint' ? '例如：我這次特別留意前 30 公尺' : '例如：我這次想比較兩次練習的差異')}</div>` : ''}
+      ${state.sport === 'other' ? field('customSport', '自訂運動項目', { placeholder: '例如：羽球雙打', max: 35 }) : ''}
+      ${optionalNote('sport', getSportProfile(state.sport)?.label, '例如：我從高一開始練習這個項目')}
+      ${eventOptions.length ? `<div class="event-options"><div class="field-heading" id="label-event">${eventHeading}</div>${chips('event', eventOptions, 'label-event')}${optionalNote('event', getEventLabel(state.sport, state.event), '例如：我這次特別留意前 30 公尺')}</div>` : ''}
     </div>
-    <div class="field"><div class="field-heading" id="activity-label">高中多元表現類別</div>
-      <div class="choice-grid" role="group" aria-labelledby="activity-label">${choices}<button type="button" class="choice choice--custom" data-choice="type" data-value="custom" aria-pressed="${state.type === 'custom'}"><strong>自訂類別</strong></button></div>
-      ${choiceNote('type', state.type === 'custom' ? '自訂類別' : getProjectType(state.type)?.label, '例如：這是校慶的班際競賽')}
-    </div>
-    ${optionalFields('metadata', '補充資料（選填）', metadata)}`;
+    ${state.sport ? selectionGroup('context', CONTEXT_OPTIONS, '這次的場合（選填）', '例如：校內測驗在下雨後的跑道進行') : ''}
+    ${selectionGroup('role', profile.roles, '我的角色（選填）', '例如：我是負責交棒的第二棒')}
+    ${optionalFields('metadata', '姓名、班級、活動時間（建議填寫，會印在成果上）', metadata, Boolean(state.name || state.department || state.date))}`;
 }
 
-function experiencePanel() {
+/* ---------- 第 2～7 步：學習循環 ---------- */
+function stagePanel(key) {
+  const index = STEPS.findIndex(step => step.id === key);
+  const stage = STAGES[key];
   const profile = activeProfile();
-  const sport = getEventLabel(state.sport, state.event) || sportLabel();
-  const isSport = Boolean(state.sport);
-  const prompts = { ...DEFAULT_PROMPTS, ...profile?.prompts };
   const guidance = finalChoices(profile);
-  const count = experienceChoices.filter(key => state[key]).length;
-  const modes = `<div class="mode-toggle" role="group" aria-label="撰寫方式">
-    <button class="mode" data-choice="mode" data-value="guided" aria-pressed="${state.mode === 'guided'}" type="button">點選引導</button>
-    <button class="mode" data-choice="mode" data-value="narrative" aria-pressed="${state.mode === 'narrative'}" type="button">自行敘述</button></div>`;
-  const written = state.mode === 'narrative' ? field('narrative', '我的經歷', {
-    multiline: true, rows: 6, max: 1600, placeholder: prompts.narrative,
-  }) : `<p class="field-hint">有補寫的段落會優先用你填的文字。</p>
-    ${field('role', '自訂角色', { max: 32 })}
-    ${field('action', '補寫做法', { multiline: true, max: 400, placeholder: prompts.action })}
-    ${field('challenge', '補寫困難', { multiline: true, max: 400, placeholder: prompts.challenge })}
-    ${field('outcome', '補寫成果', { multiline: true, max: 400, placeholder: prompts.outcome })}
-    ${field('reflection', '補寫反思', { multiline: true, max: 400, placeholder: prompts.reflection })}`;
-  return `${panelIntro(sport ? `選${escape(sport)}的經歷` : '選出你的經歷', '每組選一個符合的選項，沒有就跳過。')}
-    <div class="choice-summary"><span class="choice-summary-count">${count}</span><span class="choice-summary-label">個已選重點</span></div>
-    ${titleCard(report())}
-    ${state.mode === 'narrative' ? '<p class="tip">目前使用自述。點任一選項即可回到點選引導。</p>' : ''}
-    ${state.finalSections ? '<p class="tip">目前預覽採用你修改過的定稿，可在定稿區重新套用選項。</p>' : ''}
-    <p class="story-hint">每個選項可補充 ${noteLimit} 字。內文會優先帶入具體細節，最多 ${STORY_LIMIT} 字。</p>
-    ${isSport ? selectionGroup('context', CONTEXT_OPTIONS, '這次的場合', { prompt: '例如：校內測驗在下雨後的跑道進行' }) : ''}
-    ${selectionGroup('focus', profile.focuses, isSport ? '我怎麼練或比賽' : '我做了什麼', { written: state.action, prompt: prompts.action })}
-    ${selectionGroup('challengeChoice', profile.challenges, '我遇到的困難', { written: state.challenge, prompt: prompts.challenge })}
-    ${selectionGroup('outcomeChoice', profile.outcomes, '我的成果', { written: state.outcome, prompt: prompts.outcome })}
-    ${selectionGroup('reflectionChoice', Object.keys(guidance.reflection), '我的反思', { written: state.reflection, prompt: guidance.prompts.reflection })}
-    ${selectionGroup('improvementChoice', Object.keys(guidance.improvement), '下次的改進做法', { prompt: guidance.prompts.improvement })}
-    ${selectionGroup('aspirationChoice', Object.keys(guidance.aspiration), '我的期許', { prompt: guidance.prompts.aspiration })}
-    ${selectionGroup('role', profile.roles, '我的角色（選填）', { prompt: '例如：我是負責交棒的第二棒' })}
-    ${optionalFields('writing', '補寫或自行敘述（選填）', modes + written, state.mode === 'narrative')}`;
+  const { help, example } = stageExample(key, profile, guidance);
+  const labelId = `label-${key}`;
+  let before = '';
+  let after = '';
+  if (key === 'solveChoice') {
+    const problem = state.challengeChoice ? `${state.challengeChoice}${stageNote('challengeChoice') ? `：${clean(stageNote('challengeChoice'))}` : ''}` : '';
+    if (problem) before = `<p class="tip recall">你寫的問題是「${escape(problem)}」</p>`;
+    after = `<div class="selection-group"><span class="selection-heading" id="label-statusChoice">問題解決了多少？（點一個）<span class="required-tag">必選</span></span>
+      ${chips('statusChoice', Object.keys(STATUS_OPTIONS), 'label-statusChoice')}<p class="field-hint">誠實點選就好。還沒完全解決，下次改進的步驟會用到。</p></div>`;
+  }
+  if (key === 'outcomeChoice') after = photoBlock();
+  if (key === 'improvementChoice') {
+    const recall = [
+      state.challengeChoice && `問題：${state.challengeChoice}`,
+      state.statusChoice && state.statusChoice !== '問題解決了' && state.statusChoice,
+      state.reflectionChoice && `發現：${state.reflectionChoice}`,
+    ].filter(Boolean).join('；');
+    if (recall) before = `<p class="tip recall">根據你前面寫的（${escape(recall)}），下次要改哪裡？</p>`;
+    after = selectionGroup('aspirationChoice', Object.keys(guidance.aspiration), '我的期許（選填）', guidance.prompts.aspiration);
+  }
+  return `${panelIntro(`第 ${index + 1} 步｜${stage.title}`, stage.lead)}
+    ${contextLine()}${before}
+    <div class="selection-group stage-choice"><span class="selection-heading" id="${labelId}">${escape(stage.chipLabel)}<span class="required-tag">必選</span></span>
+      ${chips(key, stageOptions(key, profile, guidance), labelId)}</div>
+    ${stageNoteField(key, stage.noteLabel, help, example)}
+    ${exampleBox(example)}
+    ${after}`;
 }
 
 function photoCards() {
   const captionPrompt = getSportProfile(state.sport)?.prompts.caption ?? '例如：我負責的活動或拍攝位置';
   return state.photos.map((photo, index) => `<div class="photo-item">
     <img class="photo-thumb" src="${escape(photo.src)}" alt="">
-    <div class="photo-info field"><label class="field-heading" for="caption-type-${index}">照片 ${index + 1} 圖說（選填）</label>
+    <div class="photo-info field"><label class="field-heading" for="caption-type-${index}">照片 ${index + 1} 圖說</label>
       <select id="caption-type-${index}" data-caption-type="${index}">
         <option value="">不加圖說</option>
         ${EVIDENCE_OPTIONS.map(option => `<option value="${option.id}" ${photo.captionType === option.id ? 'selected' : ''}>${option.label}</option>`).join('')}
@@ -409,49 +538,88 @@ function photoCards() {
     </div></div>`).join('');
 }
 
-function finalPanel() {
-  const data = report();
-  const edits = `${field('title', '自訂成果標題', { placeholder: data.title, max: 64 })}
-    <button class="button button--quiet" type="button" data-auto-title ${clean(state.title) ? '' : 'hidden'}>使用自動標題</button>
-    <div class="final-header"><div><h3>定稿內文</h3><p class="field-hint">可直接修改內文。</p></div>
-    <button class="button button--quiet" type="button" data-regenerate ${state.finalSections ? '' : 'disabled'}>重新套用選項</button></div>
-    ${sectionRows(data).map((section, index) => `<div class="field">
-      <label class="field-heading" for="final-${index}">${escape(section.heading)}</label>
-      <textarea id="final-${index}" data-final="${index}" rows="2" maxlength="1600">${escape(section.text)}</textarea>
-    </div>`).join('')}`;
-  return `${panelIntro('確認成果，下載檔案', '標題和內文已自動整理。也可以加入照片。')}
-    ${titleCard(data)}
-    <div class="field">
-      <div class="field-heading">成果照片 <span class="field-hint">（${state.photos.length} / ${maxPhotos}）</span></div>
+function photoBlock() {
+  return `<div class="field">
+      <div class="field-heading">放上照片或證明 <span class="required-tag">至少 1 張</span> <span class="field-hint">（${state.photos.length} / ${maxPhotos}）</span></div>
+      <p class="field-hint">成績單、獎狀、訓練紀錄表、比賽或練習照片都可以。2～4 張就好，存成 PDF 才不會超過 4MB。別人的臉要遮住。</p>
       <button class="photo-drop" type="button" data-upload ${loadingPhotos || state.photos.length >= maxPhotos ? 'disabled' : ''}>
         <span class="upload-icon" aria-hidden="true">+</span><strong>${loadingPhotos ? '正在處理照片…' : '選取照片或拖曳到這裡'}</strong>
         <span>每張 35 MB 以內，建議使用 JPG、PNG 或 WebP</span></button>
       <input type="file" id="photo-input" accept="image/*" multiple hidden>
       <div class="photo-list">${photoCards()}</div>
+    </div>`;
+}
+
+/* ---------- 第 8 步：完成下載 ---------- */
+function completionMarkup(done = stepDone()) {
+  const core = STEPS.map((step, index) => [step, index]).filter(([step]) => step.core);
+  const others = STEPS.map((step, index) => [step, index]).filter(([step, index]) => !step.core && index !== finalStep);
+  return `<div class="completion-top"><h3>完成度 ${percent(done)}%</h3><progress value="${percent(done)}" max="100" aria-label="完成度"></progress></div>
+    <p class="completion-label">學習循環（五個都要完成）</p>
+    <ol class="completion-chain">${core.map(([step, index]) => `<li><button type="button" class="completion-item${done[index] ? ' is-done' : ''}" data-goto="${index}"><span class="completion-mark">${done[index] ? '✓' : '!'}</span><strong>${escape(step.title)}</strong><small>${done[index] ? '完成' : '待補，點我回去寫'}</small></button></li>`).join('')}</ol>
+    <p class="completion-label">其他必填</p>
+    <div class="completion-others">${others.map(([step, index]) => `<button type="button" class="completion-chip${done[index] ? ' is-done' : ''}" data-goto="${index}">${done[index] ? '✓ ' : ''}${escape(step.title)}${done[index] ? '' : '（待補）'}</button>`).join('')}</div>`;
+}
+
+function finalPanel() {
+  const data = report();
+  const brief = briefValue();
+  const edits = `${field('title', '自訂成果標題', { placeholder: data.title, max: 64 })}
+    <button class="button button--quiet" type="button" data-auto-title ${clean(state.title) ? '' : 'hidden'}>使用自動標題</button>
+    <div class="final-header"><div><h3>定稿內文</h3><p class="field-hint">可直接修改每一段。改過以後，前面的點選不會再自動更新這裡。</p></div>
+    <button class="button button--quiet" type="button" data-regenerate ${state.finalSections ? '' : 'disabled'}>重新套用選項</button></div>
+    ${sectionRows(data).map((section, index) => `<div class="field">
+      <label class="field-heading" for="final-${index}">${escape(section.heading)}</label>
+      <textarea id="final-${index}" data-final="${index}" rows="2" maxlength="1600">${escape(section.text)}</textarea>
+    </div>`).join('')}`;
+  const length = allCharacters(clean(brief));
+  return `${panelIntro(`第 ${finalStep + 1} 步｜完成下載`, '檢查完成度、複製 100 字簡述、做最後檢查，再下載 PDF 上傳。')}
+    <section class="completion" id="completion-summary" aria-label="完成度">${completionMarkup()}</section>
+    ${titleCard(data)}
+    <div class="field brief-field">
+      <label class="field-heading" for="brief-box">上傳用的 100 字簡述<span class="required-tag">必填</span></label>
+      <p class="field-hint">系統已經幫你寫好，會放在成果最上面的「經歷摘要」。可以修改，但不能超過 100 字（標點、空白都算）。</p>
+      <textarea id="brief-box" data-brief rows="4" maxlength="300" placeholder="把前面的步驟填完，這裡會自動產生。">${escape(brief)}</textarea>
+      <div class="brief-row"><span class="brief-count${length > BRIEF_LIMIT ? ' is-over' : ''}" data-brief-count>已用 ${length}／${BRIEF_LIMIT} 字${length > BRIEF_LIMIT ? '，超過了，請刪短' : ''}</span>
+        <span class="brief-actions">
+          <button class="button button--outline" type="button" data-brief-variant ${state.briefEdited ? 'disabled' : ''}>換個寫法</button>
+          <button class="button button--outline" type="button" data-brief-reset ${state.briefEdited ? '' : 'hidden'}>重新產生</button>
+          <button class="button button--primary" type="button" data-brief-copy>複製簡述</button>
+        </span></div>
     </div>
+    <div class="field"><div class="field-heading" id="checks-label">上傳前最後檢查（每一項都做到才打勾）</div>
+      <ul class="check-list" aria-labelledby="checks-label">${CHECK_ITEMS.map(([key, label]) => `<li><label><input type="checkbox" data-check="${key}" ${state.checks?.[key] ? 'checked' : ''}><span>${escape(label)}</span></label></li>`).join('')}</ul>
+    </div>
+    <div class="field"><div class="field-heading">學習歷程系統的多元表現上傳規定</div>
+      <table class="spec-table"><tbody>${UPLOAD_SPECS.map(([name, rule]) => `<tr><th scope="row">${escape(name)}</th><td>${escape(rule)}</td></tr>`).join('')}</tbody></table>
+    </div>
+    <div class="final-downloads">
+      <button class="button button--primary" type="button" data-download="pdf">下載 PDF（上傳用）</button>
+      <button class="button button--outline" type="button" data-download="word">下載 Word（想再修改）</button>
+    </div>
+    ${state.mode === 'narrative' && clean(state.narrative) ? '<p class="tip">舊版草稿的自行敘述已放進「學習過程」段落，可在下方定稿區修改。</p>' : ''}
     ${optionalFields('final', '修改標題和內文（選填）', edits, Boolean(state.finalSections || state.title))}`;
 }
 
-const panelRenderers = [basicsPanel, experiencePanel, finalPanel];
+const panelRenderers = [basicsPanel, ...STAGE_KEYS.map(key => () => stagePanel(key)), finalPanel];
 
 function renderPanel() {
   const openDetails = new Set(Array.from(ui.panel.querySelectorAll('details[open]'), item => item.dataset.optional));
-  const sampleNote = state.sample ? '<p class="sample-note tip">示範草稿。請改選符合自己的經歷。</p>' : '';
-  ui.panel.innerHTML = sampleNote + panelRenderers[state.step]();
+  const sampleNote = state.sample ? '<p class="sample-note tip">示範草稿（人物和數字都是虛構的，也沒有照片）。看懂之後，請按右上角「清空草稿」，再寫自己真的做過的經歷。</p>' : '';
+  const done = stepDone();
+  const strip = state.step === finalStep ? '' : `<div class="cycle-strip" id="cycle-strip">${stripMarkup(done)}</div>`;
+  ui.panel.innerHTML = `${strip}${sampleNote}${panelRenderers[state.step]()}`;
   for (const details of ui.panel.querySelectorAll('details')) {
     if (openDetails.has(details.dataset.optional)) details.open = true;
   }
-  for (const button of ui.steps.querySelectorAll('button')) {
-    if (Number(button.dataset.step) === state.step) button.setAttribute('aria-current', 'step');
-    else button.removeAttribute('aria-current');
-  }
-  ui['panel-footer'].innerHTML = `<span class="step-progress">步驟 ${state.step + 1} / 3</span><div class="panel-actions">
+  renderNav(done);
+  ui['panel-footer'].innerHTML = `<span class="step-progress">步驟 ${state.step + 1} / ${STEPS.length}</span><div class="panel-actions">
     ${state.step > 0 ? '<button class="button button--outline" data-prev type="button">上一步</button>' : ''}
-    ${state.step < 2 ? '<button class="button button--primary" data-next type="button">下一步</button>' : '<button class="button button--primary" data-preview type="button">查看預覽</button>'}</div>`;
+    ${state.step < finalStep ? `<button class="button button--primary" data-next type="button">下一步・${escape(STEPS[state.step + 1].title)}</button>` : '<button class="button button--primary" data-preview type="button">查看預覽</button>'}</div>`;
 }
 
 function setStep(next) {
-  if (next === state.step) return;
+  if (next === state.step || !panelRenderers[next]) return;
   state.step = next;
   renderPanel();
   queueSave();
@@ -461,27 +629,25 @@ function setStep(next) {
 
 function commit() {
   preview();
+  refreshStatus();
   queueSave();
+}
+
+function resetProfileChoices() {
+  for (const key of ['focus', 'challengeChoice', 'outcomeChoice', 'reflectionChoice', 'improvementChoice', 'aspirationChoice']) state[key] = '';
 }
 
 function selectChoice(button) {
   const { choice: key, value } = button.dataset;
   const oldProfile = activeProfile();
-  const resumesGuidance = state.mode === 'narrative' && experienceChoices.includes(key);
   if (key === 'sport') {
     state.event = '';
     state.context = '';
   }
-  if (resumesGuidance) state.mode = 'guided';
-  state[key] = state[key] === value && key !== 'mode' && !resumesGuidance ? '' : value;
+  state[key] = state[key] === value ? '' : value;
   if (['type', 'sport'].includes(key) && activeProfile() !== oldProfile) {
     if (oldProfile?.roles.includes(state.role)) state.role = '';
-    state.focus = '';
-    state.challengeChoice = '';
-    state.outcomeChoice = '';
-    state.reflectionChoice = '';
-    state.improvementChoice = '';
-    state.aspirationChoice = '';
+    resetProfileChoices();
   }
   renderPanel();
   const replacement = Array.from(ui.panel.querySelectorAll('[data-choice]')).find(candidate =>
@@ -511,7 +677,7 @@ async function addPhotos(files) {
     }
   }
   loadingPhotos = false;
-  if (state.step === 2) renderPanel();
+  if (state.step === outcomeStep) renderPanel();
   commit();
   if (errors.length || files.length > remaining) {
     notify([`已加入 ${added} 張`, ...new Set(errors), files.length > remaining ? `最多 ${maxPhotos} 張` : ''].filter(Boolean).join('。'));
@@ -555,7 +721,7 @@ async function download(kind) {
   preview();
   try {
     await (kind === 'word' ? downloadDocx(data) : downloadPdf(data));
-    notify(`已下載 ${kind === 'word' ? 'Word' : 'PDF'}。`);
+    notify(`已下載 ${kind === 'word' ? 'Word' : 'PDF'}。${stepDone().every(Boolean) ? '' : '提醒：完成度還沒到 100%。'}`);
   } catch (error) {
     console.error(error);
     notify('匯出失敗，請稍後再試。');
@@ -576,14 +742,17 @@ function limitNote(text, limit) {
   return result;
 }
 
+function capInput(input) {
+  if (countStoryCharacters(input.value) <= noteLimit) return;
+  const end = input.selectionEnd ?? input.value.length;
+  const tail = limitNote(input.value.slice(end), noteLimit);
+  const head = limitNote(input.value.slice(0, end), noteLimit - countStoryCharacters(tail));
+  input.value = head + tail;
+  input.setSelectionRange?.(head.length, head.length);
+}
+
 function updateChoiceNote(input) {
-  if (countStoryCharacters(input.value) > noteLimit) {
-    const end = input.selectionEnd ?? input.value.length;
-    const tail = limitNote(input.value.slice(end), noteLimit);
-    const head = limitNote(input.value.slice(0, end), noteLimit - countStoryCharacters(tail));
-    input.value = head + tail;
-    input.setSelectionRange?.(head.length, head.length);
-  }
+  capInput(input);
   const key = input.dataset.noteKey;
   if (clean(input.value)) state.choiceNotes[key] = input.value;
   else delete state.choiceNotes[key];
@@ -591,17 +760,29 @@ function updateChoiceNote(input) {
   commit();
 }
 
+function updateStageNote(input) {
+  capInput(input);
+  const key = input.dataset.stageNote;
+  state.stageNotes = { ...state.stageNotes, [key]: input.value };
+  const counter = ui.panel.querySelector(`[data-stage-count="${key}"]`);
+  if (counter) {
+    counter.textContent = stageCounter(key);
+    counter.classList.toggle('is-ready', noteReady(key));
+  }
+  commit();
+}
+
 function changeStory() {
-  const current = report();
-  if (!current.usesStory || !current.sections.length) return;
+  if (state.briefEdited || state.finalSections) return;
+  const current = generatedBrief();
   for (let offset = 1; offset < STORY_VARIANT_COUNT; offset += 1) {
     const next = (state.storyVariant + offset) % STORY_VARIANT_COUNT;
-    const candidate = report(next).sections[0]?.text;
-    if (candidate && candidate !== current.sections[0].text) {
+    const candidate = generatedBrief(next);
+    if (candidate && candidate !== current) {
       state.storyVariant = next;
+      const box = ui.panel.querySelector('[data-brief]');
+      if (box) box.value = candidate;
       commit();
-      const finalText = ui.panel.querySelector('[data-final="0"]');
-      if (finalText) finalText.value = candidate;
       notify('已換一種寫法。');
       return;
     }
@@ -609,9 +790,25 @@ function changeStory() {
   notify('已保留這段寫法。');
 }
 
+async function copyBrief() {
+  const text = clean(briefValue());
+  if (!text) {
+    notify('簡述還是空的，先把前面的步驟填完。');
+    return;
+  }
+  try {
+    await navigator.clipboard.writeText(text);
+    notify('已複製簡述，可以貼到學習歷程系統的「簡述」欄。');
+  } catch {
+    ui.panel.querySelector('[data-brief]')?.select();
+    notify('請按 Ctrl＋C（手機長按）複製選取的簡述。');
+  }
+}
+
 ui['story-variant'].addEventListener('click', changeStory);
 ui.panel.addEventListener('compositionend', event => {
   if (event.target.dataset.noteField) updateChoiceNote(event.target);
+  if (event.target.dataset.stageNote) updateStageNote(event.target);
 });
 ui.panel.addEventListener('submit', event => event.preventDefault());
 ui.panel.addEventListener('input', event => {
@@ -620,19 +817,22 @@ ui.panel.addEventListener('input', event => {
     if (!event.isComposing) updateChoiceNote(input);
     return;
   }
-  if (input.dataset.field) {
+  if (input.dataset.stageNote) {
+    if (!event.isComposing) updateStageNote(input);
+    return;
+  }
+  if (input.hasAttribute('data-brief')) {
+    state.brief = input.value;
+    state.briefEdited = true;
+    ui.panel.querySelector('[data-brief-reset]')?.removeAttribute('hidden');
+    const variant = ui.panel.querySelector('[data-brief-variant]');
+    if (variant) variant.disabled = true;
+  } else if (input.dataset.field) {
     state[input.dataset.field] = input.value;
-    if (input.dataset.field === 'role') {
-      const note = document.getElementById('choice-note-role')?.closest('.choice-note');
-      if (note) note.hidden = note.dataset.optional !== noteKey('role');
-      for (const button of ui.panel.querySelectorAll('[data-choice="role"]')) {
-        button.setAttribute('aria-pressed', String(button.dataset.value === input.value));
-      }
-    }
   } else if (input.dataset.caption !== undefined) {
     state.photos[Number(input.dataset.caption)].caption = input.value;
   } else if (input.dataset.final !== undefined) {
-    state.finalSections ??= sectionRows(report());
+    state.finalSections ??= structuredClone(sectionRows(report()));
     state.finalSections[Number(input.dataset.final)].text = input.value;
     ui.panel.querySelector('[data-regenerate]').disabled = false;
   } else return;
@@ -642,8 +842,19 @@ ui.panel.addEventListener('click', async event => {
   const button = event.target.closest('button');
   if (!button) return;
   if (button.dataset.choice) selectChoice(button);
+  if (button.dataset.goto !== undefined) setStep(Number(button.dataset.goto));
   if (button.hasAttribute('data-upload')) document.getElementById('photo-input').click();
   if (button.dataset.photo) updatePhoto(button);
+  if (button.dataset.download) void download(button.dataset.download);
+  if (button.hasAttribute('data-brief-variant')) changeStory();
+  if (button.hasAttribute('data-brief-copy')) void copyBrief();
+  if (button.hasAttribute('data-brief-reset')) {
+    state.brief = '';
+    state.briefEdited = false;
+    renderPanel();
+    commit();
+    notify('已重新產生簡述。');
+  }
   if (button.hasAttribute('data-auto-title')) {
     state.title = '';
     renderPanel();
@@ -654,7 +865,6 @@ ui.panel.addEventListener('click', async event => {
     '重新套用選項？', '定稿內文將依目前的選項重新產生。', '重新套用',
   )) {
     state.finalSections = null;
-    state.storyVariant = (state.storyVariant + 1) % STORY_VARIANT_COUNT;
     renderPanel();
     commit();
   }
@@ -662,7 +872,10 @@ ui.panel.addEventListener('click', async event => {
 ui.panel.addEventListener('change', event => {
   const input = event.target;
   if (input.id === 'photo-input') void addPhotos(input.files);
-  if (input.dataset.field === 'role') renderPanel();
+  if (input.dataset.check) {
+    state.checks = { ...state.checks, [input.dataset.check]: input.checked };
+    commit();
+  }
   if (input.dataset.captionType !== undefined) {
     state.photos[Number(input.dataset.captionType)].captionType = input.value;
     commit();
@@ -717,13 +930,15 @@ ui.example.addEventListener('click', () => {
   if (loadingPhotos) return;
   const dialog = ui['sample-dialog'];
   dialog.returnValue = '';
-  ui['sample-description'].textContent = hasDraft() ? '選擇範例會取代目前的草稿。' : '選一份範例，看點選後的成果。';
+  ui['sample-description'].textContent = hasDraft()
+    ? '選擇範例會取代目前的草稿。範例的人物和數字都是虛構的。'
+    : '選一份範例，看每一步怎麼點選、怎麼寫一句話。範例的人物和數字都是虛構的。';
   dialog.showModal();
 });
 ui['sample-dialog'].addEventListener('close', () => {
   const sample = EXAMPLES.find(example => example.id === ui['sample-dialog'].returnValue);
   if (!sample) return;
-  state = newDraft({ ...sample.draft, step: 1, sample: sample.id });
+  state = newDraft({ ...structuredClone(sample.draft), step: 1, sample: sample.id });
   renderPanel();
   commit();
   document.getElementById('panel-title').focus({ preventScroll: true });
@@ -733,16 +948,31 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden' && hasDraft()) void persist();
 });
 
+/* ---------- 讀取舊草稿 ---------- */
+function migrate() {
+  if (!Array.isArray(state.photos)) state.photos = [];
+  for (const key of ['choiceNotes', 'stageNotes', 'checks']) {
+    if (!state[key] || typeof state[key] !== 'object' || Array.isArray(state[key])) state[key] = {};
+  }
+  if (!Number.isInteger(state.storyVariant) || state.storyVariant < 0 || state.storyVariant >= STORY_VARIANT_COUNT) state.storyVariant = 0;
+  if (!state.improvementChoice && activeProfile().reflections.includes(state.reflectionChoice)) {
+    state.improvementChoice = state.reflectionChoice;
+    state.reflectionChoice = '';
+  }
+  // 舊版把短句存在每個選項底下，現在改存在每一步。
+  for (const key of STAGE_KEYS) {
+    if (clean(state.stageNotes[key]) || !state[key]) continue;
+    const oldKey = JSON.stringify([key, state.sport, state.event, state.type, state[key]]);
+    if (clean(state.choiceNotes[oldKey])) state.stageNotes[key] = state.choiceNotes[oldKey];
+  }
+  if (typeof state.brief !== 'string') state.brief = '';
+  state.briefEdited = state.briefEdited === true && Boolean(clean(state.brief));
+  if (!panelRenderers[state.step]) state.step = 0;
+}
+
 const saved = await loadDraft();
 if (saved && typeof saved === 'object') state = newDraft(saved);
-if (!Array.isArray(state.photos)) state.photos = [];
-if (!state.choiceNotes || typeof state.choiceNotes !== 'object' || Array.isArray(state.choiceNotes)) state.choiceNotes = {};
-if (!Number.isInteger(state.storyVariant) || state.storyVariant < 0 || state.storyVariant >= STORY_VARIANT_COUNT) state.storyVariant = 0;
-if (!state.improvementChoice && activeProfile().reflections.includes(state.reflectionChoice)) {
-  state.improvementChoice = state.reflectionChoice;
-  state.reflectionChoice = '';
-}
-if (!panelRenderers[state.step]) state.step = 0;
+migrate();
 if (saved) ui['save-status'].textContent = '草稿已儲存在這部裝置';
 renderPanel();
 preview();
