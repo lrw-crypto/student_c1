@@ -410,3 +410,162 @@
     gap: 4px 16px;
   }
 }
+
+/* 寫作路線：這份成果是哪一種？ */
+.route-field {
+  padding: 12px;
+  border: 1px solid #d9e3f6;
+  border-radius: 11px;
+  background: #f7f9fe;
+}
+
+.route-help {
+  margin: -3px 0 10px;
+}
+
+.route-grid {
+  display: grid;
+  gap: 8px;
+}
+
+.route-choice {
+  display: grid;
+  gap: 2px;
+  padding: 10px 13px 10px 40px;
+  position: relative;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ink);
+  text-align: start;
+  line-height: 1.45;
+  transition: background .15s, border-color .15s, box-shadow .15s;
+}
+
+.route-choice::before {
+  content: "";
+  position: absolute;
+  left: 13px;
+  top: 13px;
+  width: 16px;
+  height: 16px;
+  border: 1.5px solid #8fa3c4;
+  border-radius: 50%;
+  background: #fff;
+}
+
+.route-choice[aria-pressed="true"]::before {
+  border-color: var(--green);
+  background: radial-gradient(circle, var(--green) 0 4px, #fff 4.5px);
+}
+
+.route-choice strong {
+  font-size: 1.02rem;
+  font-weight: 780;
+}
+
+.route-detail {
+  color: var(--ink);
+  font-size: .88rem;
+}
+
+.route-proof {
+  color: var(--muted);
+  font-size: .8rem;
+}
+
+.route-choice:hover {
+  border-color: #8099c4;
+  background: #f4f7fe;
+}
+
+.route-choice[aria-pressed="true"] {
+  border-color: #5579b8;
+  background: var(--green-soft);
+  box-shadow: inset 0 0 0 .5px #5579b8;
+}
+
+.route-choice[aria-pressed="true"] strong {
+  color: var(--green-deep);
+}
+
+.route-flow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  margin: 10px 0 0;
+  font-size: .84rem;
+  color: var(--muted);
+}
+
+.route-flow b {
+  padding: 1px 8px;
+  border: 1px solid #ead4a7;
+  border-radius: 999px;
+  background: #fff8ea;
+  color: #6c4a10;
+  font-weight: 700;
+}
+
+.route-flow i {
+  font-style: normal;
+  font-size: .78rem;
+}
+
+.route-tip {
+  margin-top: 10px;
+}
+
+.choice--suggested {
+  border-color: #c9a55a;
+}
+
+.suggest-tag {
+  margin-left: auto;
+  flex: none;
+  padding: 1px 7px;
+  border-radius: 6px;
+  background: #f4dfa9;
+  color: #6c4a10;
+  font-size: .72rem;
+  font-weight: 800;
+}
+
+.route-switch {
+  display: block;
+  margin: 0 0 14px;
+}
+
+.route-switch p {
+  margin: 0 0 8px;
+}
+
+.route-switch-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.route-switch-actions .button {
+  min-height: 34px;
+  padding: 4px 10px;
+  font-size: .84rem;
+  background: #fff;
+}
+
+.route-extra {
+  margin-bottom: 14px;
+  padding: 10px 12px;
+  border: 1px dashed #bac8db;
+  border-radius: 10px;
+  background: #fafbfd;
+}
+
+.extra-hint {
+  margin: 2px 0 8px;
+}
+
+.title-tip {
+  margin: -6px 0 16px;
+}
