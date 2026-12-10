@@ -5,7 +5,7 @@ export const EXAMPLES = [
     label: '短跑｜J 競賽表現',
     detail: '用分段計時找出前段加速的問題',
     draft: {
-      type: 'competition', sport: 'sprint', event: '100m', context: 'practice', role: '校隊選手',
+      route: 'cycle', type: 'competition', sport: 'sprint', event: '100m', context: 'practice', role: '校隊選手',
       focus: '比較分段秒數', challengeChoice: '前段加速的步伐不穩', solveChoice: '請教老師或教練', statusChoice: '改善了一些',
       outcomeChoice: '留存分段計時表', reflectionChoice: '全程時間看不出慢在哪段', improvementChoice: '用同一種方式計時',
       stageNotes: {
@@ -23,7 +23,7 @@ export const EXAMPLES = [
     label: '撐竿跳｜J 競賽表現',
     detail: '用助跑步點表穩定起跳位置',
     draft: {
-      type: 'competition', sport: 'pole-vault', context: 'school-test',
+      route: 'cycle', type: 'competition', sport: 'pole-vault', context: 'school-test',
       focus: '標記助跑步點', challengeChoice: '助跑步點不固定', solveChoice: '固定條件再試一次', statusChoice: '改善了一些',
       outcomeChoice: '整理出助跑步點表', reflectionChoice: '過竿結果要配合步點看', improvementChoice: '每次只改一項助跑條件',
       stageNotes: {
@@ -41,7 +41,7 @@ export const EXAMPLES = [
     label: '鉛球｜F 自主學習',
     detail: '把有效與無效試擲分開記錄',
     draft: {
-      type: 'independent', sport: 'shot-put', context: 'practice',
+      route: 'cycle', type: 'independent', sport: 'shot-put', context: 'practice',
       focus: '量測各次推擲距離', challengeChoice: '推擲後容易踩出圈', solveChoice: '拆成小步驟練習', statusChoice: '改善了一些',
       outcomeChoice: '記錄有效與無效試擲', reflectionChoice: '距離長也要看試擲是否有效', improvementChoice: '把推擲後的腳步記下來',
       stageNotes: {
@@ -59,7 +59,7 @@ export const EXAMPLES = [
     label: '田徑接力｜N 綜整心得',
     detail: '和隊友核對交棒時機',
     draft: {
-      type: 'summary', sport: 'general-track', event: 'relay', context: 'practice',
+      route: 'cycle', type: 'summary', sport: 'general-track', event: 'relay', context: 'practice',
       focus: '和隊友核對交接位置', challengeChoice: '隊友之間的時機不一致', solveChoice: '和隊友或同學討論', statusChoice: '問題解決了',
       outcomeChoice: '整理練習影片', reflectionChoice: '分段做得到，接起來仍要練', improvementChoice: '和隊友一起回看一段',
       stageNotes: {
@@ -77,7 +77,7 @@ export const EXAMPLES = [
     label: '體育股長｜H 幹部經驗',
     detail: '讓重要通知真的傳到每個人',
     draft: {
-      type: 'leadership', context: '', role: '班級幹部',
+      route: 'cycle', type: 'leadership', context: '', role: '班級幹部',
       focus: '登記物品借還', challengeChoice: '通知沒有傳到所有人', solveChoice: '換一個方法試試看', statusChoice: '問題解決了',
       outcomeChoice: '保留班級或社團紀錄', reflectionChoice: '第一次回饋能指出盲點', improvementChoice: '讓重要通知有回覆',
       stageNotes: {
@@ -95,7 +95,7 @@ export const EXAMPLES = [
     label: '運動會志工｜I 服務學習',
     detail: '用顏色立牌改善檢錄動線',
     draft: {
-      type: 'service', context: '', role: '報到接待',
+      route: 'cycle', type: 'service', context: '', role: '報到接待',
       focus: '協助現場動線', challengeChoice: '參與者不清楚流程', solveChoice: '換一個方法試試看', statusChoice: '問題解決了',
       outcomeChoice: '留下現場指引', reflectionChoice: '第一次回饋能指出盲點', improvementChoice: '事前走一次動線',
       stageNotes: {
@@ -105,6 +105,42 @@ export const EXAMPLES = [
         outcomeChoice: '下午的項目，再也沒有小朋友走錯檢錄區',
         reflectionChoice: '小朋友問的第一個問題，讓我發現指引不夠清楚',
         improvementChoice: '下次活動前先走一次動線，在轉角貼上指引',
+      },
+    },
+  },
+  {
+    id: 'scholarship',
+    label: '獎助學金｜M 特殊優良表現',
+    detail: '沒有「遇到問題」也能寫：兼顧訓練和課業，獲得肯定',
+    draft: {
+      route: 'honor', type: 'distinction',
+      honorWhat: '獎學金或獎助學金', honorWhy: '兼顧訓練和課業', honorHard: '上學或訓練路途遠', honorKeep: '利用零碎時間讀書',
+      honorProof: '獎狀或證書', honorMeaning: '更感謝幫助我的人', honorNext: '把獎學金用在學習或訓練',
+      stageNotes: {
+        honorWhat: '高二下學期，我獲得青禾文教基金會頒發的勤學獎助學金',
+        honorWhy: '從高一到現在，我早上練完田徑就準時進教室，從沒遲到',
+        honorKeep: '每天搭 40 分鐘公車上學，我就在車上背英文單字',
+        honorProof: '獎狀由青禾文教基金會頒發，日期是 115 年 5 月',
+        honorMeaning: '頒獎那天導師特地陪我去，我才知道有人一直在支持我',
+        honorNext: '我會用獎助學金買英文參考書，每週寫完一個單元給老師批改',
+      },
+    },
+  },
+  {
+    id: 'workshop',
+    label: '運動防護講座｜參加活動',
+    detail: '沒有「遇到問題」也能寫：把講座學到的用在訓練',
+    draft: {
+      route: 'experience', type: 'custom', customType: '其他多元表現',
+      expWhat: '學校或教練安排', expDo: '動手實作或體驗', expMoment: '跟我原本想的不一樣',
+      expProof: '研習或結業證明', expGain: '學到一個新方法', expUse: '用在訓練或生活',
+      stageNotes: {
+        expWhat: '高二上學期，我參加學校舉辦的運動傷害防護講座',
+        expDo: '防護員示範腳踝貼紮後，我和隊友互相練習貼了兩次',
+        expMoment: '講者說扭傷後冰敷不是越久越好，和我以前的做法不同',
+        expProof: '我留下研習證明（2 小時），還有和隊友練習貼紮的照片',
+        expGain: '我以前扭到腳只會冰敷，現在知道還要休息、加壓和抬高',
+        expUse: '我把貼紮步驟做成小卡，練習前和隊友互相檢查',
       },
     },
   },

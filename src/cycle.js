@@ -183,4 +183,4 @@ export const CHECK_ITEMS = [
   ['deadline', '會在學校規定的時間內上傳。'],
 ];
 
-export const TYPE_HINTS = '不知道選哪一類？比賽→J、考證照→L、當幹部→H、當志工→I、社團→G、自己規劃的學習→F、作品→K。';
+export const TYPE_HINTS = '不知道選哪一類？比賽→J、考證照→L、當幹部→H、當志工→I、社團→G、自己規劃的學習→F、作品→K、獎學金或表揚→M。';
