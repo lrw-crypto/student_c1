@@ -429,3 +429,105 @@ export function routeTitle(routeId, state, subjectFallback = '') {
   const topic = titleOf('expGain');
   return topic ? `${subject}｜${topic}` : `${subject}紀錄`;
 }
+
+// 高職版：把「得到肯定」「參加活動」裡帶運動味的選項和範例，換成實習、檢定、職場情境。
+// rename 的格式：舊選項 → [新選項, 新的段落句, 新的標題用詞（選填）]。
+const TRACK_ROUTE_OVERRIDES = {
+  vocational: {
+    routes: {
+      cycle: {
+        detail: '實作、考證照、比賽、當幹部、當志工、做專題。過程中有卡關、有調整。',
+        proof: '手上的證明多半是：實作紀錄、評分表、證照、作品、活動照片',
+      },
+      experience: {
+        detail: '講座、研習、營隊、參訪、職場體驗。重點是看到、學到什麼。',
+        proof: '手上的證明多半是：研習證明、活動照片、筆記或工作日誌',
+      },
+    },
+    flows: {
+      honor: {
+        titleTip: '可以在下面「修改標題和內文」，把獎項名稱放進標題，例如：勤學獎助學金｜兼顧實習與課業。',
+        stages: {
+          honorWhat: { rename: { '運動表現獎': ['技能表現獎', '這是一份肯定我專業技能表現的獎項。', '技能表現獎'] } },
+          honorWhy: {
+            example: '從高一到現在，我每天準時到校，實習課從沒缺課。',
+            rename: { '兼顧訓練和課業': ['兼顧實習和課業', '我平常兼顧實習和課業，兩邊都沒有放下。', '兼顧實習與課業'] },
+          },
+          honorKeep: {
+            rename: { '和同學隊友互相打氣': ['和同學互相打氣', '我和同學互相提醒，也互相打氣。', '和同學一起堅持'] },
+            extraRename: {
+              '訓練和課業時間很緊': ['打工或練技能時間很緊', '放學後要打工或練技能，能讀書的時間比別人少。'],
+              '上學或訓練路途遠': ['上學路途遠', '我家離學校比較遠，每天通勤要花不少時間。'],
+              '受傷或身體不舒服': ['受傷或身體不舒服', '我曾經受傷或身體不舒服，上課和實習都受到影響。'],
+            },
+          },
+          honorNext: {
+            example: '我會用獎助學金報名乙級檢定，每週練一次術科給老師看。',
+            rename: { '把獎學金用在學習或訓練': ['把獎學金用在學習或考照', '我會把獎學金用在學習或準備檢定上。'] },
+          },
+        },
+      },
+      experience: {
+        captionPrompt: '例如：講座中練習穿戴安全護具',
+        titleTip: '可以在下面「修改標題和內文」，把活動名稱放進標題，例如：工業安全講座｜學會檢查護具。',
+        stages: {
+          expWhat: {
+            example: '高二上學期，我參加學校舉辦的業師講座，主題是工業安全。',
+            rename: {
+              '學校或教練安排': ['學校或老師安排', '這是學校（或老師）安排我們參加的活動。'],
+              '隊友或朋友邀請': ['同學或朋友邀請', '同學邀我一起去，我也想試試看。'],
+            },
+          },
+          expDo: { example: '講師示範安全護具的穿法後，我和同學互相檢查了一次。' },
+          expMoment: { example: '講師說很多工安意外，都發生在「只差一下下」的時候。' },
+          expProof: { example: '我留下研習證明（2 小時），還有練習穿戴護具的照片。' },
+          expGain: { example: '我以前覺得護目鏡很麻煩，現在知道它能擋住噴出來的碎屑。' },
+          expUse: {
+            example: '我把護具檢查步驟寫成小卡，每次進實習工場前先看一次。',
+            rename: {
+              '用在訓練或生活': ['用在實習或生活', '我把學到的方法用在實習課或生活中。'],
+              '分享給隊友同學': ['分享給同學', '我把學到的內容分享給同學。'],
+            },
+          },
+        },
+      },
+    },
+  },
+};
+
+function renamedOptions(options, renames = {}) {
+  return Object.fromEntries(Object.entries(options).map(([label, copy]) => {
+    const swap = renames[label];
+    return swap ? [swap[0], swap[1]] : [label, copy];
+  }));
+}
+
+function renamedTitles(titles, renames = {}) {
+  if (!titles) return titles;
+  return Object.fromEntries(Object.entries(titles).map(([label, title]) => {
+    const swap = renames[label];
+    return swap ? [swap[0], swap[2] ?? title] : [label, title];
+  }));
+}
+
+// 依版本調整路線內容。每次載入頁面只有一個版本，所以在開頁時套用一次。
+export function applyRouteTrack(trackId) {
+  const override = TRACK_ROUTE_OVERRIDES[trackId];
+  if (!override) return;
+  for (const route of ROUTES) Object.assign(route, override.routes?.[route.id]);
+  for (const [flowId, change] of Object.entries(override.flows ?? {})) {
+    const flow = ROUTE_FLOWS[flowId];
+    const { stages = {}, ...fields } = change;
+    Object.assign(flow, fields);
+    for (const stage of flow.stages) {
+      const edit = stages[stage.key];
+      if (!edit) continue;
+      if (edit.example) stage.example = edit.example;
+      if (edit.rename) {
+        stage.titles = renamedTitles(stage.titles, edit.rename);
+        stage.options = renamedOptions(stage.options, edit.rename);
+      }
+      if (edit.extraRename && stage.extra) stage.extra.options = renamedOptions(stage.extra.options, edit.extraRename);
+    }
+  }
+}
