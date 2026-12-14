@@ -1,7 +1,15 @@
-const databaseName = 'student-c1-high-school-portfolio';
+// 高中版沿用原本的資料庫名稱（舊草稿不會不見）；高職版另存一份，兩邊互不覆蓋。
+let databaseName = 'student-c1-high-school-portfolio';
 const storeName = 'drafts';
 const draftKey = 'current';
-const fallbackKey = `${databaseName}:${draftKey}`;
+let fallbackKey = `${databaseName}:${draftKey}`;
+
+export function useStore(name) {
+  if (!name || name === databaseName) return;
+  databaseName = name;
+  fallbackKey = `${databaseName}:${draftKey}`;
+  databasePromise = undefined;
+}
 
 let databasePromise;
 let pendingMutation = Promise.resolve();

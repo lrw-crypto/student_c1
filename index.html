@@ -3,36 +3,61 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="給高中生與體育班使用的多元表現小幫手。先選成果是哪一種（做了一件事、得到一份肯定、參加了一個活動），再點選項、看範例、補一句話，產生 A4 成果與 100 字簡述，匯出 PDF 和 Word。">
+  <meta name="description" content="高中生與高職生的多元表現小幫手。先選高中（大學個人申請 F～N）或高職（四技二專 C-1～C-8），再選成果是哪一種、點選項、看範例、補一句話，產生 A4 成果與 100 字簡述，匯出 PDF 和 Word。">
   <meta name="theme-color" content="#f2f5fa">
-  <title>多元表現小幫手｜高中・體育班</title>
+  <title>多元表現小幫手｜高中・高職</title>
   <link rel="stylesheet" href="./styles.css?v=2">
   <link rel="stylesheet" href="./sports.css?v=4">
   <link rel="stylesheet" href="./cycle.css?v=2">
-  <script type="module" src="./src/app.js?v=10"></script>
+  <link rel="stylesheet" href="./tracks.css?v=1">
+  <script type="module" src="./src/main.js?v=1"></script>
 </head>
-<body>
+<body data-view="home">
   <header class="topbar">
     <div class="topbar-inner">
-      <div class="brand">
+      <a class="brand" href="#" aria-label="多元表現小幫手首頁">
         <span class="brand-icon" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M14 3v5h5M8 12h7M8 16h5"/></svg></span>
-        <div><strong>多元表現小幫手</strong><span class="brand-kicker">高中・體育班</span></div>
-      </div>
-      <div class="top-actions">
+        <div><strong>多元表現小幫手</strong><span class="brand-kicker" id="brand-kicker">高中・高職</span></div>
+      </a>
+      <div class="top-actions app-only">
         <span class="save-status" id="save-status" role="status">草稿儲存在這部裝置</span>
+        <a class="button button--quiet switch-track" href="#">切換高中／高職</a>
         <button class="button button--quiet" id="reset" type="button">清空草稿</button>
       </div>
     </div>
   </header>
 
-  <main class="shell">
+  <main class="shell home" id="home">
+    <section class="intro home-intro">
+      <div class="intro-copy">
+        <span class="intro-kicker">學習歷程・多元表現</span>
+        <h1>你是高中生，還是高職生？</h1>
+        <p>兩邊的多元表現類別代碼不一樣：高中升大學用 <span class="nowrap">F～N</span>，高職升科大用 <span class="nowrap">C-1～C-8</span>。先選對版本，寫出來的成果才對得上升學系統。</p>
+      </div>
+    </section>
+    <nav class="track-grid" id="track-grid" aria-label="選擇版本">
+      <a class="track-card" href="#senior"><h2>高中（普通科）</h2></a>
+      <a class="track-card" href="#vocational"><h2>高職（技術型高中）</h2></a>
+    </nav>
+    <p class="home-help">不確定選哪個？看你的科別：<b>普通科</b>（例如體育班普通科）選高中；機械、電機電子、商業管理、資訊、設計、餐旅等<b>專業群科</b>選高職。綜合高中看學程：學術學程選高中，專門學程選高職。</p>
+    <section class="home-principles" aria-labelledby="principles-title">
+      <h2 id="principles-title">不管高中、高職，審查老師都看這四件事</h2>
+      <ol class="principle-list" id="home-principles"></ol>
+    </section>
+    <footer class="site-footer">資料和照片只儲存在目前的瀏覽器，高中版和高職版的草稿分開存。上傳規定以學校公告和各校系簡章為準。</footer>
+  </main>
+
+  <main class="shell" id="track-app" hidden>
     <section class="intro">
       <div class="intro-copy">
-        <h1>把訓練、比賽、得獎和活動寫成多元表現</h1>
-        <p>先選這份成果是哪一種：做了一件事、得到一份肯定，還是參加了一個活動。再點選項、看範例、補一句話，系統幫你排成 A4 成果和 100 字簡述。</p>
+        <span class="intro-kicker" id="hero-kicker"></span>
+        <h1 id="hero-title"></h1>
+        <p id="hero-lead"></p>
       </div>
       <div class="intro-actions"><button class="button button--outline" id="example" type="button">看完整範例</button></div>
     </section>
+
+    <section class="guide" id="guide" aria-label="寫之前先看"></section>
 
     <div class="workspace">
       <section class="editor card" aria-label="編輯學習成果">

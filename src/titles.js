@@ -127,8 +127,8 @@ export function generateTitle(state = {}) {
   const sportLabel = labelOf(state.sportLabel) || (sport?.id === 'other' ? labelOf(state.customSport) : '')
     || sport?.label || selectedLabel(state.sport);
   const category = PROJECT_TYPES.find(({ id, code }) => state.type === id || (code && state.type === code));
-  const categorySubject = categorySubjects[category?.id] || labelOf(state.customType)
-    || labelOf(state.categoryLabel).replace(/^[F-N]\s+/u, '');
+  const categorySubject = labelOf(state.categorySubject) || categorySubjects[category?.id] || labelOf(state.customType)
+    || labelOf(state.categoryLabel).replace(/^(?:[F-N]|[CD]-\d)\s+/u, '');
   const event = labelOf(state.eventLabel) || getEventLabel(sport?.id, state.event)
     || selectedLabel(state.eventDetail) || selectedLabel(state.event);
   const sportSubject = (event || sportLabel).replace(/^其他田徑項目$/u, '田徑').replace(/^其他運動$/u, '運動');
