@@ -1,6 +1,6 @@
 // 首頁：先選高中或高職，再進入各自的教學網（#senior、#vocational）。
 // 版本決定後才載入編輯器，讓類別代碼、提示、範例和草稿都跟著版本走。
-import { TRACKS, TRACK_IDS, PRINCIPLES, RESOURCES, setTrack } from './tracks.js?v=1';
+import { TRACKS, TRACK_IDS, PRINCIPLES, RESOURCES, setTrack } from './tracks.js?v=2';
 
 const home = document.getElementById('home');
 const app = document.getElementById('track-app');
@@ -95,7 +95,7 @@ async function show() {
     booted = id;
     applyTrack(setTrack(id));
     try {
-      await import('./app.js?v=11');
+      await import('./app.js?v=12');
     } catch (error) {
       console.error(error);
       document.getElementById('panel').innerHTML = '<p class="tip">小幫手載入失敗。請重新整理頁面；如果還是不行，換一個瀏覽器試試。</p>';

@@ -39,6 +39,63 @@ export const EXAMPLES = [
     },
   },
   {
+    id: 'self-study',
+    tracks: ['vocational'],
+    title: '自主學習：自動澆花盆',
+    detail: '感測器數值跳動，用平均和兩個門檻解決',
+    draft: {
+      route: 'cycle', type: 'independent', role: '操作練習',
+      focus: '看示範後自己操作', challengeChoice: '照著示範仍做不出來', solveChoice: '查資料或看示範', statusChoice: '問題解決了',
+      outcomeChoice: '完成練習作品', reflectionChoice: '分段做，比一次做完好檢查', improvementChoice: '每次只練一個重點',
+      stageNotes: {
+        focus: '我照著影片接 Arduino 線路，每週完成一個感測器的練習',
+        challengeChoice: '濕度感測器的數值一直跳動，水泵開開關關停不下來',
+        solveChoice: '我改成連續讀 10 次取平均，再分開設定開和關的門檻',
+        outcomeChoice: '自動澆花盆連續運作 7 天，土壤濕度都在設定範圍內',
+        reflectionChoice: '先把感測器單獨測穩再接水泵，問題比較好找',
+        improvementChoice: '下次每接一個零件就先單獨測試，記在練習表上',
+      },
+    },
+  },
+  {
+    id: 'workshop-cadre',
+    tracks: ['vocational'],
+    title: '實習工場器材股長',
+    detail: '用工具牆對號歸還，解決工具遺失',
+    draft: {
+      route: 'cycle', type: 'leadership', role: '班級幹部',
+      focus: '登記物品借還', challengeChoice: '交接資料不完整', solveChoice: '換一個方法試試看', statusChoice: '問題解決了',
+      outcomeChoice: '保留班級或社團紀錄', reflectionChoice: '有前後紀錄才看得出進步', improvementChoice: '平時持續更新交接資料',
+      stageNotes: {
+        focus: '我擔任實習工場器材股長，負責每節課工具的借出和歸還',
+        challengeChoice: '下課很趕，借還單常漏寫，期末清點少了 3 支游標卡尺',
+        solveChoice: '我把工具編號貼在工具牆上，歸還時對號掛回，空位一眼就看到',
+        outcomeChoice: '下學期借還紀錄完整，期末清點工具沒有短少',
+        reflectionChoice: '比較兩學期的清點紀錄，我發現看得見的方法比提醒有用',
+        improvementChoice: '交接給學弟妹前，我會把工具牆的做法寫成一頁說明',
+      },
+    },
+  },
+  {
+    id: 'elder-phone',
+    tracks: ['vocational'],
+    title: '社區長輩手機教學',
+    detail: '把操作拆成大字圖卡，讓長輩帶回家練習',
+    draft: {
+      route: 'cycle', type: 'service', role: '帶領活動',
+      focus: '帶領小組', challengeChoice: '參與者不清楚流程', solveChoice: '拆成小步驟練習', statusChoice: '改善了一些',
+      outcomeChoice: '取得參與者回饋', reflectionChoice: '第一次回饋能指出盲點', improvementChoice: '提早做流程提示',
+      stageNotes: {
+        focus: '我在社區活動中心教長輩用手機，每次帶 3 位長輩',
+        challengeChoice: '長輩記不住操作順序，下一週又從頭問起',
+        solveChoice: '我把傳照片給家人拆成 4 步，做成大字圖卡讓長輩帶回家',
+        outcomeChoice: '第三週有 2 位長輩能自己傳照片，回饋單都勾「有幫助」',
+        reflectionChoice: '長輩第一次的提問，讓我知道哪些詞要換成口語',
+        improvementChoice: '下次上課前，我會先把當天步驟印成大字卡放在桌上',
+      },
+    },
+  },
+  {
     id: 'workplace',
     tracks: ['vocational'],
     title: '汽車保養廠職場體驗',
@@ -58,7 +115,27 @@ export const EXAMPLES = [
     },
   },
   {
+    id: 'scholarship-vocational',
+    tracks: ['vocational'],
+    title: '獎助學金',
+    detail: '沒有「遇到問題」也能寫：兼顧實習和課業，獲得肯定',
+    draft: {
+      route: 'honor', type: 'distinction',
+      honorWhat: '獎學金或獎助學金', honorWhy: '兼顧實習和課業', honorHard: '打工或練技能時間很緊', honorKeep: '利用零碎時間讀書',
+      honorProof: '獎狀或證書', honorMeaning: '更感謝幫助我的人', honorNext: '把獎學金用在學習或考照',
+      stageNotes: {
+        honorWhat: '高二下學期，我獲得青禾文教基金會頒發的勤學獎助學金',
+        honorWhy: '從高一到現在，我實習課從沒缺課，作品都準時交',
+        honorKeep: '週末要在早餐店打工，我就利用午休把當週作業寫完',
+        honorProof: '獎狀由青禾文教基金會頒發，日期是 115 年 5 月',
+        honorMeaning: '頒獎那天導師特地陪我去，我才知道有人一直在支持我',
+        honorNext: '我會用獎助學金報名乙級檢定，每週練一次術科給老師看',
+      },
+    },
+  },
+  {
     id: 'sprint',
+    tracks: ['senior'],
     title: '短跑',
     detail: '用分段計時找出前段加速的問題',
     draft: {
@@ -77,6 +154,7 @@ export const EXAMPLES = [
   },
   {
     id: 'pole-vault',
+    tracks: ['senior'],
     title: '撐竿跳',
     detail: '用助跑步點表穩定起跳位置',
     draft: {
@@ -95,6 +173,7 @@ export const EXAMPLES = [
   },
   {
     id: 'shot-put',
+    tracks: ['senior'],
     title: '鉛球',
     detail: '把有效與無效試擲分開記錄',
     draft: {
@@ -113,6 +192,7 @@ export const EXAMPLES = [
   },
   {
     id: 'relay',
+    tracks: ['senior'],
     title: '田徑接力',
     detail: '和隊友核對交棒時機',
     draft: {
@@ -131,6 +211,7 @@ export const EXAMPLES = [
   },
   {
     id: 'leadership',
+    tracks: ['senior'],
     title: '體育股長',
     detail: '讓重要通知真的傳到每個人',
     draft: {
@@ -149,6 +230,7 @@ export const EXAMPLES = [
   },
   {
     id: 'service',
+    tracks: ['senior'],
     title: '運動會志工',
     detail: '用顏色立牌改善檢錄動線',
     draft: {
@@ -167,6 +249,7 @@ export const EXAMPLES = [
   },
   {
     id: 'scholarship',
+    tracks: ['senior'],
     title: '獎助學金',
     detail: '沒有「遇到問題」也能寫：兼顧訓練和課業，獲得肯定',
     draft: {
@@ -185,8 +268,8 @@ export const EXAMPLES = [
   },
   {
     id: 'workshop',
+    tracks: ['senior'],
     title: '運動防護講座',
-    trackDraft: { vocational: { type: 'independent', customType: '' } },
     detail: '沒有「遇到問題」也能寫：把講座學到的用在訓練',
     draft: {
       route: 'experience', type: 'custom', customType: '其他多元表現',

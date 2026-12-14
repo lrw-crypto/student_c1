@@ -1,7 +1,7 @@
 import { getProjectType } from './writing.js';
-import { activeTrack, trackCategory, trackCategories, categoryTag } from './tracks.js?v=1';
+import { activeTrack, trackCategory, trackCategories, categoryTag } from './tracks.js?v=2';
 import { SPORT_PROFILES, getSportProfile } from './sports.js?v=2';
-import { EXAMPLES } from './examples.js?v=6';
+import { EXAMPLES } from './examples.js?v=7';
 import { CONTEXT_OPTIONS, EVIDENCE_OPTIONS, getContextLabel, getEventOptions, getEventLabel, getEvidenceLabel } from './events.js';
 import { generateTitle } from './titles.js?v=3';
 import { composeStory, countStoryCharacters, STORY_VARIANT_COUNT } from './story.js?v=4';
@@ -14,12 +14,14 @@ import {
 } from './cycle.js?v=2';
 import {
   ROUTES, ROUTE_HELP, ROUTE_IDS, ROUTE_FIELDS, ROUTE_EVIDENCE, ROUTE_BRIEF_VARIANTS,
-  getRoute, getFlow, findRouteField, routeSectionText, composeRouteBrief, routeTitle,
-} from './routes.js?v=2';
+  getRoute, getFlow, findRouteField, routeSectionText, composeRouteBrief, routeTitle, applyRouteTrack,
+} from './routes.js?v=3';
 
 // 高中版或高職版：由首頁（main.js）在載入這個檔案前決定。
 const track = activeTrack();
 useStore(track.storage);
+applyRouteTrack(track.id);
+const SOLVE = Object.fromEntries(Object.entries(SOLVE_OPTIONS).map(([label, copy]) => track.solveRenames?.[label] ?? [label, copy]));
 
 const themes = {
   green: { accent: '#24634e' },
@@ -130,11 +132,12 @@ function checkItems() {
 }
 
 function evidenceOptions() {
-  return routeFlow()?.evidence ?? EVIDENCE_OPTIONS;
+  return routeFlow()?.evidence ?? track.evidence ?? EVIDENCE_OPTIONS;
 }
 
 function evidenceLabel(id) {
-  return getEvidenceLabel(id) || ROUTE_EVIDENCE.find(option => option.id === id)?.label || '';
+  return track.evidence?.find(option => option.id === id)?.label || getEvidenceLabel(id)
+    || ROUTE_EVIDENCE.find(option => option.id === id)?.label || '';
 }
 
 function finalChoices(profile = activeProfile()) {
@@ -146,7 +149,7 @@ function stageOptions(key, profile = activeProfile(), guidance = finalChoices(pr
   return {
     focus: profile.focuses,
     challengeChoice: profile.challenges,
-    solveChoice: Object.keys(SOLVE_OPTIONS),
+    solveChoice: Object.keys(SOLVE),
     outcomeChoice: profile.outcomes,
     reflectionChoice: Object.keys(guidance.reflection),
     improvementChoice: Object.keys(guidance.improvement),
@@ -185,7 +188,7 @@ function cycleSections(profile = activeProfile()) {
   const parts = {
     action: [roleLine, copy.focus?.[state.focus], note('focus'), ...setupNotes, sentence(state.action), state.mode === 'narrative' ? sentence(state.narrative) : ''],
     challenge: [copy.challenge?.[state.challengeChoice], note('challengeChoice'), sentence(state.challenge)],
-    solve: [SOLVE_OPTIONS[state.solveChoice], note('solveChoice'), STATUS_OPTIONS[state.statusChoice]],
+    solve: [SOLVE[state.solveChoice], note('solveChoice'), STATUS_OPTIONS[state.statusChoice]],
     outcome: [copy.outcome?.[state.outcomeChoice], note('outcomeChoice'), sentence(state.outcome)],
     reflection: [guidance.reflection[state.reflectionChoice], note('reflectionChoice'), sentence(state.reflection)],
     improvement: [guidance.improvement[state.improvementChoice], note('improvementChoice')],
@@ -556,29 +559,30 @@ function basicsPanel() {
   const profile = activeProfile();
   const metadata = `<div class="field-row">
       ${field('name', '姓名', { placeholder: '例如：林同學', max: 32 })}
-      ${field('department', '班級或校隊', { placeholder: track.classExample, max: 36 })}
+      ${field('department', track.classLabel, { placeholder: track.classExample, max: 36 })}
     </div>
     ${field('date', '活動時間', { placeholder: '例如：高二下學期', max: 36 })}`;
-  return `${panelIntro('第 1 步｜選這次想記錄的項目', cycle
+  const showSports = cycle && track.sports !== false;
+  return `${panelIntro('第 1 步｜選這次想記錄的項目', showSports
     ? '先選這份成果是哪一種，再點多元表現類別、運動項目和場合。沒有運動項目也可以。'
-    : '先選這份成果是哪一種，再點多元表現類別。')}
+    : cycle ? '先選這份成果是哪一種，再點多元表現類別和你的角色。' : '先選這份成果是哪一種，再點多元表現類別。')}
     ${routePicker()}
     <div class="field"><div class="field-heading" id="activity-label">${escape(track.name)}多元表現類別（代碼 ${escape(track.codeRange)}）<span class="required-tag">必選</span></div>
       <p class="field-hint type-hint">${escape(routeTip || track.typeHint)}</p>
       <p class="field-hint code-note">${escape(track.codeNote)}</p>
       <div class="choice-grid" role="group" aria-labelledby="activity-label">${choices}<button type="button" class="choice choice--custom" data-choice="type" data-value="custom" aria-pressed="${state.type === 'custom'}"><strong>自訂類別</strong></button></div>
-      ${state.type === 'custom' ? field('customType', '自訂類別', { placeholder: '例如：校隊訓練紀錄', max: 35 }) : ''}
+      ${state.type === 'custom' ? field('customType', '自訂類別', { placeholder: track.customExample, max: 35 }) : ''}
       ${state.type === 'summary' ? `<p class="tip">${escape(track.summaryTip)}</p>` : ''}
       ${optionalNote('type', state.type === 'custom' ? '自訂類別' : trackCategory(state.type)?.label, '例如：這是校慶的班際競賽')}
     </div>
-    ${cycle ? `<div class="field sport-field"><div class="field-heading" id="sport-label">運動項目（選填）</div>
+    ${showSports ? `<div class="field sport-field"><div class="field-heading" id="sport-label">運動項目（選填）</div>
       <div class="sport-grid" role="group" aria-labelledby="sport-label">${sports}</div>
       ${state.sport === 'other' ? field('customSport', '自訂運動項目', { placeholder: '例如：羽球雙打', max: 35 }) : ''}
       ${optionalNote('sport', getSportProfile(state.sport)?.label, '例如：我從高一開始練習這個項目')}
       ${eventOptions.length ? `<div class="event-options"><div class="field-heading" id="label-event">${eventHeading}</div>${chips('event', eventOptions, 'label-event')}${optionalNote('event', getEventLabel(state.sport, state.event), '例如：我這次特別留意前 30 公尺')}</div>` : ''}
     </div>
-    ${state.sport ? selectionGroup('context', CONTEXT_OPTIONS, '這次的場合（選填）', '例如：校內測驗在下雨後的跑道進行') : ''}
-    ${selectionGroup('role', profile.roles, '我的角色（選填）', '例如：我是負責交棒的第二棒')}` : ''}
+    ${state.sport ? selectionGroup('context', CONTEXT_OPTIONS, '這次的場合（選填）', '例如：校內測驗在下雨後的跑道進行') : ''}` : ''}
+    ${cycle ? selectionGroup('role', profile.roles, '我的角色（選填）', track.sports === false ? '例如：我負責量測和最後檢查' : '例如：我是負責交棒的第二棒') : ''}
     ${optionalFields('metadata', '姓名、班級、活動時間（建議填寫，會印在成果上）', metadata, Boolean(state.name || state.department || state.date))}`;
 }
 
@@ -588,7 +592,9 @@ function stagePanel(key) {
   const stage = STAGES[key];
   const profile = activeProfile();
   const guidance = finalChoices(profile);
-  const { help, example } = stageExample(key, profile, guidance);
+  const base = stageExample(key, profile, guidance);
+  const help = base.help;
+  const example = track.stageExamples?.[stage.promptKey]?.[profile.id] || base.example;
   const labelId = `label-${key}`;
   let before = '';
   let after = '';
@@ -637,7 +643,7 @@ function routeStagePanel(stage, index) {
 }
 
 function photoCards() {
-  const captionPrompt = routeFlow()?.captionPrompt ?? getSportProfile(state.sport)?.prompts.caption ?? '例如：我負責的活動或拍攝位置';
+  const captionPrompt = routeFlow()?.captionPrompt ?? getSportProfile(state.sport)?.prompts.caption ?? track.captionPrompt ?? '例如：我負責的活動或拍攝位置';
   return state.photos.map((photo, index) => `<div class="photo-item">
     <img class="photo-thumb" src="${escape(photo.src)}" alt="">
     <div class="photo-info field"><label class="field-heading" for="caption-type-${index}">照片 ${index + 1} 圖說</label>
@@ -658,7 +664,7 @@ function photoCards() {
 function photoBlock() {
   return `<div class="field">
       <div class="field-heading">放上照片或證明 <span class="required-tag">至少 1 張</span> <span class="field-hint">（${state.photos.length} / ${maxPhotos}）</span></div>
-      <p class="field-hint">${escape(routeFlow()?.photoHint ?? '成績單、獎狀、訓練紀錄表、比賽或練習照片都可以。2～4 張就好，存成 PDF 才不會超過 4MB。別人的臉要遮住。')}</p>
+      <p class="field-hint">${escape(routeFlow()?.photoHint ?? track.photoHint ?? '成績單、獎狀、訓練紀錄表、比賽或練習照片都可以。2～4 張就好，存成 PDF 才不會超過 4MB。別人的臉要遮住。')}</p>
       <button class="photo-drop" type="button" data-upload ${loadingPhotos || state.photos.length >= maxPhotos ? 'disabled' : ''}>
         <span class="upload-icon" aria-hidden="true">+</span><strong>${loadingPhotos ? '正在處理照片…' : '選取照片或拖曳到這裡'}</strong>
         <span>每張 35 MB 以內，建議使用 JPG、PNG 或 WebP</span></button>
@@ -1127,6 +1133,10 @@ function migrate() {
     if (clean(state.choiceNotes[oldKey])) state.stageNotes[key] = state.choiceNotes[oldKey];
   }
   if (state.type && state.type !== 'custom' && !trackCategory(state.type)) state.type = '';
+  // 高職版不列運動項目：清掉運動相關欄位，寫作內容改依多元表現類別提供。
+  if (track.sports === false) {
+    for (const key of ['sport', 'event', 'context', 'customSport']) state[key] = '';
+  }
   if (typeof state.brief !== 'string') state.brief = '';
   state.briefEdited = state.briefEdited === true && Boolean(clean(state.brief));
   // 舊草稿沒有「寫作路線」：已經點過學習循環的選項，就視為「我做了一件事」。
