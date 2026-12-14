@@ -1,0 +1,252 @@
+/* 首頁（選高中／高職）與各版本的「寫之前先看」 */
+body[data-view="home"] .app-only { display: none; }
+
+.brand { color: var(--ink); text-decoration: none; }
+.brand:hover strong { color: var(--green-deep); }
+
+.switch-track { text-decoration: none; }
+
+/* 版本色：高中靛藍、高職磚紅 */
+.track-card--senior, body[data-view="senior"] { --track: #254d9a; --track-soft: #eaf0fd; }
+.track-card--vocational, body[data-view="vocational"] { --track: #a44c34; --track-soft: #fff1e8; }
+
+body[data-view="vocational"] .intro {
+  background: linear-gradient(107deg, #3a2019 2%, #5a2e21 62%, #7a3f2a);
+  box-shadow: 0 5px 14px rgb(82 38 22 / 16%);
+}
+
+.home-intro { min-height: 150px; }
+.home-intro h1 { font-size: clamp(1.8rem, 4vw, 2.9rem); }
+
+.track-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.track-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 300px;
+  padding: 22px 22px 20px;
+  border: 1px solid var(--line);
+  border-top: 6px solid var(--track);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  color: var(--ink);
+  text-decoration: none;
+  transition: transform .15s, box-shadow .15s, border-color .15s;
+}
+
+.track-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--track);
+  box-shadow: 0 4px 10px rgb(27 48 83 / 7%), 0 18px 36px rgb(27 48 83 / 9%);
+}
+
+.track-card:focus-visible { outline: 3px solid var(--track); outline-offset: 3px; }
+
+.track-code {
+  align-self: flex-start;
+  padding: 2px 12px;
+  border-radius: 999px;
+  background: var(--track-soft);
+  color: var(--track);
+  font-size: .95rem;
+  font-weight: 800;
+  letter-spacing: .02em;
+}
+
+.track-card h2 {
+  margin: 0;
+  font-size: clamp(1.4rem, 2.4vw, 1.75rem);
+  font-weight: 820;
+  letter-spacing: -.02em;
+  line-height: 1.25;
+}
+
+.track-card dl { display: grid; gap: 8px; margin: 0; }
+.track-card dl > div { display: grid; grid-template-columns: 3.2em minmax(0, 1fr); gap: 8px; align-items: baseline; }
+.track-card dt { color: var(--muted); font-size: .88rem; font-weight: 700; }
+.track-card dd { margin: 0; line-height: 1.55; }
+
+.code-pill {
+  display: inline-block;
+  margin: 0 6px 6px 0;
+  padding: 1px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 7px;
+  background: #fff;
+  font-size: .86rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.track-go {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  align-self: flex-start;
+  min-height: 46px;
+  margin-top: auto;
+  padding: 10px 18px;
+  border-radius: 11px;
+  background: var(--track);
+  color: #fff;
+  font-weight: 780;
+}
+
+.track-card:hover .track-go span { transform: translateX(3px); }
+.track-go span { transition: transform .15s; }
+
+.home-help {
+  margin: 18px 0 0;
+  padding: 12px 16px;
+  border: 1px solid #ead4a7;
+  border-radius: 12px;
+  background: #fff8ea;
+  color: #4d3a17;
+  line-height: 1.65;
+}
+
+.home-principles { margin-top: 28px; }
+.home-principles h2 { margin: 0 0 12px; font-size: 1.15rem; font-weight: 800; }
+
+.principle-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: principle;
+}
+
+.principle-list li {
+  counter-increment: principle;
+  padding: 14px 15px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.principle-list strong { display: flex; align-items: center; gap: 8px; font-size: 1.02rem; }
+
+.principle-list strong::before {
+  content: counter(principle);
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--green-soft);
+  color: var(--green-deep);
+  font-size: .8rem;
+  font-weight: 800;
+}
+
+.principle-list p { margin: 6px 0 0; color: var(--muted); font-size: .9rem; line-height: 1.6; }
+
+.principle-list--compact { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; }
+.principle-list--compact li { padding: 11px 12px 10px; background: #fafbfd; }
+
+/* 各版本：寫之前先看 */
+.guide { margin: -6px 0 20px; }
+
+.guide-box {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.guide-box > summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  min-height: 52px;
+  padding: 10px 16px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.guide-box > summary::-webkit-details-marker { display: none; }
+
+.guide-title { font-weight: 820; font-size: 1.02rem; }
+
+.guide-keys { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.guide-keys b {
+  padding: 1px 9px;
+  border-radius: 999px;
+  background: var(--track-soft, var(--green-soft));
+  color: var(--track, var(--green-deep));
+  font-size: .84rem;
+  font-weight: 760;
+}
+
+.guide-toggle {
+  margin-left: auto;
+  color: var(--green-deep);
+  font-size: .88rem;
+  font-weight: 700;
+}
+
+.guide-toggle::after { content: "展開說明 ▾"; }
+.guide-box[open] .guide-toggle::after { content: "收起 ▴"; }
+
+.guide-body { display: grid; gap: 14px; padding: 2px 16px 16px; }
+
+.guide-focus {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--track-soft, var(--green-soft));
+}
+
+.guide-focus h3, .guide-columns h3 { margin: 0 0 4px; font-size: .98rem; font-weight: 800; }
+.guide-focus p { margin: 0; line-height: 1.65; }
+
+.guide-columns {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.guide-columns p { margin: 0; color: var(--muted); font-size: .9rem; line-height: 1.65; }
+
+.link-list { display: grid; gap: 7px; margin: 0; padding: 0; list-style: none; }
+.link-list a { color: var(--green-deep); font-weight: 700; text-underline-offset: 3px; }
+.link-list span { display: block; color: var(--muted); font-size: .82rem; line-height: 1.5; }
+
+/* 類別按鈕加一行說明 */
+.choice--described { align-items: flex-start; }
+.choice-text { display: grid; min-width: 0; }
+.choice--described .choice-code { margin-top: 1px; }
+.code-note { margin-top: -4px; }
+.track-route-tip { margin: 0 0 10px; }
+
+@media (max-width: 980px) {
+  .guide-columns { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 780px) {
+  .track-grid { grid-template-columns: minmax(0, 1fr); }
+  .track-card { min-height: 0; }
+  .guide { margin-top: 0; }
+}
+
+@media (max-width: 430px) {
+  .track-card { padding: 18px 16px 16px; }
+  .guide-toggle { margin-left: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .track-card, .track-go span { transition: none; }
+  .track-card:hover { transform: none; }
+}
+
+.nowrap { white-space: nowrap; }

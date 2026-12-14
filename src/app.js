@@ -1,20 +1,25 @@
-import { PROJECT_TYPES, getProjectType } from './writing.js';
+import { getProjectType } from './writing.js';
+import { activeTrack, trackCategory, trackCategories, categoryTag } from './tracks.js?v=1';
 import { SPORT_PROFILES, getSportProfile } from './sports.js?v=2';
-import { EXAMPLES } from './examples.js?v=5';
+import { EXAMPLES } from './examples.js?v=6';
 import { CONTEXT_OPTIONS, EVIDENCE_OPTIONS, getContextLabel, getEventOptions, getEventLabel, getEvidenceLabel } from './events.js';
-import { generateTitle } from './titles.js?v=2';
+import { generateTitle } from './titles.js?v=3';
 import { composeStory, countStoryCharacters, STORY_VARIANT_COUNT } from './story.js?v=4';
 import { getReflectionOptions } from './reflections.js';
-import { clearDraft, loadDraft, preparePhoto, saveDraft } from './storage.js';
+import { clearDraft, loadDraft, preparePhoto, saveDraft, useStore } from './storage.js?v=2';
 import { downloadDocx } from './docx.js?v=2';
 import { downloadPdf } from './pdf.js?v=2';
 import {
-  STEPS, STAGES, STAGE_KEYS, NOTE_MIN, SOLVE_OPTIONS, STATUS_OPTIONS, stageExample, UPLOAD_SPECS, CHECK_ITEMS, TYPE_HINTS,
+  STEPS, STAGES, STAGE_KEYS, NOTE_MIN, SOLVE_OPTIONS, STATUS_OPTIONS, stageExample, UPLOAD_SPECS, CHECK_ITEMS,
 } from './cycle.js?v=2';
 import {
   ROUTES, ROUTE_HELP, ROUTE_IDS, ROUTE_FIELDS, ROUTE_EVIDENCE, ROUTE_BRIEF_VARIANTS,
   getRoute, getFlow, findRouteField, routeSectionText, composeRouteBrief, routeTitle,
-} from './routes.js?v=1';
+} from './routes.js?v=2';
+
+// 高中版或高職版：由首頁（main.js）在載入這個檔案前決定。
+const track = activeTrack();
+useStore(track.storage);
 
 const themes = {
   green: { accent: '#24634e' },
@@ -214,13 +219,16 @@ function briefValue() {
 }
 
 function categoryLabel() {
-  const category = getProjectType(state.type);
-  return state.type === 'custom' ? clean(state.customType) : category?.code ? category.label : '';
+  return state.type === 'custom' ? clean(state.customType) : trackCategory(state.type)?.label ?? '';
+}
+
+function categoryCode() {
+  return state.type === 'custom' ? '' : trackCategory(state.type)?.code ?? '';
 }
 
 function report() {
   const profile = activeProfile();
-  const category = getProjectType(state.type);
+  const code = categoryCode();
   const sport = sportLabel();
   const selectedEvent = eventLabel();
   const contextLabel = getContextLabel(state.context);
@@ -233,6 +241,7 @@ function report() {
     eventLabel: selectedEvent,
     customType: state.type === 'custom' ? state.customType : '',
     categoryLabel: label,
+    categorySubject: trackCategory(state.type)?.titleSubject ?? '',
     contextLabel,
   });
   const subject = state.sport === 'sprint' && selectedEvent ? `${selectedEvent}短跑` : selectedEvent || sport;
@@ -242,8 +251,8 @@ function report() {
     ...cycleSections(profile),
   ];
   return {
-    typeCode: category?.code ?? '',
-    typeLabel: [category?.code ?? '', label].filter(Boolean).join(' '),
+    typeCode: code,
+    typeLabel: [code, label].filter(Boolean).join(' '),
     title,
     brief,
     name: clean(state.name),
@@ -509,7 +518,7 @@ function stageNoteField(key, label, help, example) {
 }
 
 function contextLine() {
-  const category = categoryLabel() && `${getProjectType(state.type)?.code ?? ''} ${categoryLabel()}`.trim();
+  const category = categoryLabel() && `${categoryCode()} ${categoryLabel()}`.trim();
   const parts = routeFlow()
     ? [getRoute(routeId()).label, category].filter(Boolean)
     : [category, eventLabel() || sportLabel(), getContextLabel(state.context)].filter(Boolean);
@@ -527,6 +536,7 @@ function routePicker() {
   const flow = picked ? `<p class="route-flow"><span>接下來會寫：</span>${picked.flow.map(item => `<b>${escape(item)}</b>`).join('<i aria-hidden="true">→</i>')}</p>` : '';
   return `<div class="field route-field"><div class="field-heading" id="route-label">這份成果是哪一種？<span class="required-tag">必選</span></div>
       <p class="field-hint route-help">${escape(ROUTE_HELP)}</p>
+      ${track.routeTip ? `<p class="tip track-route-tip">${escape(track.routeTip)}</p>` : ''}
       <div class="route-grid" role="group" aria-labelledby="route-label">${cards}</div>
       ${flow}${picked?.tip ? `<p class="tip route-tip">${escape(picked.tip)}</p>` : ''}
     </div>`;
@@ -535,29 +545,31 @@ function routePicker() {
 function basicsPanel() {
   const route = getRoute(routeId());
   const cycle = !routeFlow();
-  const choices = PROJECT_TYPES.filter(type => type.id !== 'custom').map(type => {
+  const choices = trackCategories().map(type => {
     const suggested = ROUTE_IDS.includes(state.route) && route.recommend.includes(type.id);
-    return `<button type="button" class="choice${suggested ? ' choice--suggested' : ''}" data-choice="type" data-value="${escape(type.id)}" aria-pressed="${state.type === type.id}"><span class="choice-code">${escape(type.code)}</span><strong>${escape(type.label)}</strong>${suggested ? '<span class="suggest-tag">建議</span>' : ''}</button>`;
+    return `<button type="button" class="choice choice--described${suggested ? ' choice--suggested' : ''}" data-choice="type" data-value="${escape(type.id)}" aria-pressed="${state.type === type.id}"><span class="choice-code">${escape(type.code)}</span><span class="choice-text"><strong>${escape(type.label)}</strong><span class="choice-description">${escape(type.desc)}</span></span>${suggested ? '<span class="suggest-tag">建議</span>' : ''}</button>`;
   }).join('');
+  const routeTip = ROUTE_IDS.includes(state.route) ? route.categoryTip?.[track.id] : '';
   const sports = SPORT_PROFILES.map(sport => `<button type="button" class="sport-choice" data-choice="sport" data-value="${escape(sport.id)}" aria-pressed="${state.sport === sport.id}"><strong>${escape(sport.label)}</strong><span class="sport-description">${escape(sport.description)}</span></button>`).join('');
   const eventOptions = getEventOptions(state.sport);
   const eventHeading = state.sport === 'sprint' ? '距離（選填）' : '細項（選填）';
   const profile = activeProfile();
   const metadata = `<div class="field-row">
       ${field('name', '姓名', { placeholder: '例如：林同學', max: 32 })}
-      ${field('department', '班級或校隊', { placeholder: '例如：高二體育班', max: 36 })}
+      ${field('department', '班級或校隊', { placeholder: track.classExample, max: 36 })}
     </div>
     ${field('date', '活動時間', { placeholder: '例如：高二下學期', max: 36 })}`;
   return `${panelIntro('第 1 步｜選這次想記錄的項目', cycle
     ? '先選這份成果是哪一種，再點多元表現類別、運動項目和場合。沒有運動項目也可以。'
     : '先選這份成果是哪一種，再點多元表現類別。')}
     ${routePicker()}
-    <div class="field"><div class="field-heading" id="activity-label">高中多元表現類別<span class="required-tag">必選</span></div>
-      <p class="field-hint type-hint">${escape(ROUTE_IDS.includes(state.route) && route.categoryTip ? route.categoryTip : TYPE_HINTS)}</p>
+    <div class="field"><div class="field-heading" id="activity-label">${escape(track.name)}多元表現類別（代碼 ${escape(track.codeRange)}）<span class="required-tag">必選</span></div>
+      <p class="field-hint type-hint">${escape(routeTip || track.typeHint)}</p>
+      <p class="field-hint code-note">${escape(track.codeNote)}</p>
       <div class="choice-grid" role="group" aria-labelledby="activity-label">${choices}<button type="button" class="choice choice--custom" data-choice="type" data-value="custom" aria-pressed="${state.type === 'custom'}"><strong>自訂類別</strong></button></div>
       ${state.type === 'custom' ? field('customType', '自訂類別', { placeholder: '例如：校隊訓練紀錄', max: 35 }) : ''}
-      ${state.type === 'summary' ? '<p class="tip">N 多元表現綜整心得：申請大學時以 800 字、3 張圖為限，用來串起高中三年的多元表現。這裡可以先把一段經歷整理好，當作綜整心得的素材。</p>' : ''}
-      ${optionalNote('type', state.type === 'custom' ? '自訂類別' : getProjectType(state.type)?.label, '例如：這是校慶的班際競賽')}
+      ${state.type === 'summary' ? `<p class="tip">${escape(track.summaryTip)}</p>` : ''}
+      ${optionalNote('type', state.type === 'custom' ? '自訂類別' : trackCategory(state.type)?.label, '例如：這是校慶的班際競賽')}
     </div>
     ${cycle ? `<div class="field sport-field"><div class="field-heading" id="sport-label">運動項目（選填）</div>
       <div class="sport-grid" role="group" aria-labelledby="sport-label">${sports}</div>
@@ -1067,7 +1079,12 @@ ui.reset.addEventListener('click', async () => {
   ui['save-status'].textContent = '草稿儲存在這部裝置';
   notify('草稿已清空。');
 });
-ui['sample-options'].innerHTML = EXAMPLES.map(example => `<button class="sample-option" value="${escape(example.id)}">
+const trackExamples = EXAMPLES.filter(example => !example.tracks || example.tracks.includes(track.id)).map(example => {
+  const draft = { ...example.draft, ...example.trackDraft?.[track.id] };
+  const tag = draft.type === 'custom' ? clean(draft.customType) : categoryTag(draft.type);
+  return { ...example, draft, label: [example.title, tag].filter(Boolean).join('｜') };
+});
+ui['sample-options'].innerHTML = trackExamples.map(example => `<button class="sample-option" value="${escape(example.id)}">
   <strong>${escape(example.label)}</strong><span>${escape(example.detail)}</span>
 </button>`).join('');
 ui.example.addEventListener('click', () => {
@@ -1080,7 +1097,7 @@ ui.example.addEventListener('click', () => {
   dialog.showModal();
 });
 ui['sample-dialog'].addEventListener('close', () => {
-  const sample = EXAMPLES.find(example => example.id === ui['sample-dialog'].returnValue);
+  const sample = trackExamples.find(example => example.id === ui['sample-dialog'].returnValue);
   if (!sample) return;
   state = newDraft({ ...structuredClone(sample.draft), step: 1, sample: sample.id });
   renderPanel();
@@ -1109,6 +1126,7 @@ function migrate() {
     const oldKey = JSON.stringify([key, state.sport, state.event, state.type, state[key]]);
     if (clean(state.choiceNotes[oldKey])) state.stageNotes[key] = state.choiceNotes[oldKey];
   }
+  if (state.type && state.type !== 'custom' && !trackCategory(state.type)) state.type = '';
   if (typeof state.brief !== 'string') state.brief = '';
   state.briefEdited = state.briefEdited === true && Boolean(clean(state.brief));
   // 舊草稿沒有「寫作路線」：已經點過學習循環的選項，就視為「我做了一件事」。

@@ -1,8 +1,65 @@
 // 範例草稿：人物、數字都是虛構的，用來示範「點選 + 一句話」的寫法。
 export const EXAMPLES = [
   {
+    id: 'skill-cert',
+    tracks: ['vocational'],
+    title: '電腦軟體應用丙級',
+    detail: '把術科拆段計時，解決時間不夠的問題',
+    draft: {
+      route: 'cycle', type: 'certificate', role: '模擬測驗',
+      focus: '做計時練習', challengeChoice: '時間分配不穩', solveChoice: '拆成小步驟練習', statusChoice: '問題解決了',
+      outcomeChoice: '整理練習紀錄', reflectionChoice: '分段做，比一次做完好檢查', improvementChoice: '把步驟做成檢核表',
+      stageNotes: {
+        focus: '我每天放學練一題電腦軟體應用丙級術科，用手機計時',
+        challengeChoice: '模擬測驗時，我在排版題花太多時間，最後一題來不及做',
+        solveChoice: '我把排版拆成設定版面、插入表格、檢查格式三段，各自計時',
+        outcomeChoice: '練習紀錄從超時 15 分鐘進步到提早 10 分鐘，後來考取丙級證照',
+        reflectionChoice: '分段計時後，我才看出拖慢我的是反覆調整字型',
+        improvementChoice: '準備乙級時，我會先把每段操作寫成檢核表再練',
+      },
+    },
+  },
+  {
+    id: 'skill-contest',
+    tracks: ['vocational'],
+    title: '技藝競賽校內選拔',
+    detail: '把評分表貼在工作台，改掉最後漏檢查的習慣',
+    draft: {
+      route: 'cycle', type: 'competition', role: '實作操作',
+      focus: '計時演練', challengeChoice: '容易漏掉檢查', solveChoice: '回看影片或紀錄找原因', statusChoice: '改善了一些',
+      outcomeChoice: '完成限時演練', reflectionChoice: '有前後紀錄才看得出進步', improvementChoice: '留時間做最後檢查',
+      stageNotes: {
+        focus: '為了技藝競賽校內選拔，我每週做兩次 3 小時的完整實作演練',
+        challengeChoice: '前兩次演練都在最後忘了量尺寸，被老師扣檢查分數',
+        solveChoice: '我把評分表貼在工作台，每完成一段就對照評分表檢查',
+        outcomeChoice: '第四次演練起沒有再漏量，校內選拔進入前 5 名',
+        reflectionChoice: '對照前幾次評分表，我才知道扣分都集中在最後檢查',
+        improvementChoice: '正式比賽前，我會固定留 15 分鐘只做量測和檢查',
+      },
+    },
+  },
+  {
+    id: 'workplace',
+    tracks: ['vocational'],
+    title: '汽車保養廠職場體驗',
+    detail: '沒有「遇到問題」也能寫：職場學習的收穫',
+    draft: {
+      route: 'experience', type: 'project',
+      expWhat: '想了解未來方向', expDo: '動手實作或體驗', expMoment: '跟我原本想的不一樣',
+      expProof: '研習或結業證明', expGain: '看見未來的方向', expUse: '訂一個練習計畫',
+      stageNotes: {
+        expWhat: '高二暑假，我參加學校安排的汽車保養廠職場體驗，共 5 天',
+        expDo: '師傅示範後，我協助更換機油，也練習檢查胎壓',
+        expMoment: '師傅說每修完一台車都要填工單，和我以為只靠手藝不同',
+        expProof: '我保留職場體驗證明，還有自己寫的 5 天工作日誌',
+        expGain: '我以前只想練技術，現在知道紀錄和溝通也是工作的一部分',
+        expUse: '我開始在實習課後寫工作紀錄，每週給老師看一次',
+      },
+    },
+  },
+  {
     id: 'sprint',
-    label: '短跑｜J 競賽表現',
+    title: '短跑',
     detail: '用分段計時找出前段加速的問題',
     draft: {
       route: 'cycle', type: 'competition', sport: 'sprint', event: '100m', context: 'practice', role: '校隊選手',
@@ -20,7 +77,7 @@ export const EXAMPLES = [
   },
   {
     id: 'pole-vault',
-    label: '撐竿跳｜J 競賽表現',
+    title: '撐竿跳',
     detail: '用助跑步點表穩定起跳位置',
     draft: {
       route: 'cycle', type: 'competition', sport: 'pole-vault', context: 'school-test',
@@ -38,7 +95,7 @@ export const EXAMPLES = [
   },
   {
     id: 'shot-put',
-    label: '鉛球｜F 自主學習',
+    title: '鉛球',
     detail: '把有效與無效試擲分開記錄',
     draft: {
       route: 'cycle', type: 'independent', sport: 'shot-put', context: 'practice',
@@ -56,7 +113,7 @@ export const EXAMPLES = [
   },
   {
     id: 'relay',
-    label: '田徑接力｜N 綜整心得',
+    title: '田徑接力',
     detail: '和隊友核對交棒時機',
     draft: {
       route: 'cycle', type: 'summary', sport: 'general-track', event: 'relay', context: 'practice',
@@ -74,7 +131,7 @@ export const EXAMPLES = [
   },
   {
     id: 'leadership',
-    label: '體育股長｜H 幹部經驗',
+    title: '體育股長',
     detail: '讓重要通知真的傳到每個人',
     draft: {
       route: 'cycle', type: 'leadership', context: '', role: '班級幹部',
@@ -92,7 +149,7 @@ export const EXAMPLES = [
   },
   {
     id: 'service',
-    label: '運動會志工｜I 服務學習',
+    title: '運動會志工',
     detail: '用顏色立牌改善檢錄動線',
     draft: {
       route: 'cycle', type: 'service', context: '', role: '報到接待',
@@ -110,7 +167,7 @@ export const EXAMPLES = [
   },
   {
     id: 'scholarship',
-    label: '獎助學金｜M 特殊優良表現',
+    title: '獎助學金',
     detail: '沒有「遇到問題」也能寫：兼顧訓練和課業，獲得肯定',
     draft: {
       route: 'honor', type: 'distinction',
@@ -128,7 +185,8 @@ export const EXAMPLES = [
   },
   {
     id: 'workshop',
-    label: '運動防護講座｜參加活動',
+    title: '運動防護講座',
+    trackDraft: { vocational: { type: 'independent', customType: '' } },
     detail: '沒有「遇到問題」也能寫：把講座學到的用在訓練',
     draft: {
       route: 'experience', type: 'custom', customType: '其他多元表現',
