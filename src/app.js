@@ -1,22 +1,22 @@
-import { getProjectType } from './writing.js';
+import { getProjectType } from './writing.js?v=2';
 import { activeTrack, trackCategory, trackCategories, categoryTag } from './tracks.js?v=2';
 import { SPORT_PROFILES, getSportProfile } from './sports.js?v=2';
 import { EXAMPLES } from './examples.js?v=6';
-import { CONTEXT_OPTIONS, EVIDENCE_OPTIONS, getContextLabel, getEventOptions, getEventLabel, getEvidenceLabel } from './events.js';
-import { generateTitle } from './titles.js?v=3';
+import { CONTEXT_OPTIONS, EVIDENCE_OPTIONS, getContextLabel, getEventOptions, getEventLabel, getEvidenceLabel } from './events.js?v=2';
+import { generateTitle } from './titles.js?v=4';
 import { composeStory, countStoryCharacters, STORY_VARIANT_COUNT } from './story.js?v=4';
-import { getReflectionOptions } from './reflections.js';
+import { getReflectionOptions } from './reflections.js?v=2';
 import { clearDraft, loadDraft, preparePhoto, saveDraft, useStore } from './storage.js?v=2';
 import { downloadDocx } from './docx.js?v=3';
 import { downloadPdf } from './pdf.js?v=3';
 import { MAX_PHOTOS, PAGE_WIDTH, photoMaxHeight, planA4 } from './fit.js?v=1';
 import {
   STEPS, STAGES, STAGE_KEYS, NOTE_MIN, SOLVE_OPTIONS, STATUS_OPTIONS, stageExample, UPLOAD_SPECS, CHECK_ITEMS,
-} from './cycle.js?v=2';
+} from './cycle.js?v=3';
 import {
   ROUTES, ROUTE_HELP, ROUTE_IDS, ROUTE_FIELDS, ROUTE_EVIDENCE, ROUTE_BRIEF_VARIANTS,
   getRoute, getFlow, findRouteField, routeSectionText, composeRouteBrief, routeTitle,
-} from './routes.js?v=3';
+} from './routes.js?v=4';
 
 // 高中版或高職版：由首頁（main.js）在載入這個檔案前決定。
 const track = activeTrack();
@@ -175,15 +175,32 @@ function stageNote(key) {
 // 自己寫的文字直接存在 state[key]，並在 ownChoices 標記這一題是自己寫的。
 const OWN_MIN = 2;
 const OWN_MAX = 40;
+const OPTIONAL_OWN = ['role', 'aspirationChoice'];
+const OWN_PLACEHOLDER = {
+  role: '例如：指導參與者操作無人機',
+  focus: '例如：示範無人機起降，再讓參與者自己試飛',
+  challengeChoice: '例如：有參與者第一次操作，很怕撞到',
+  solveChoice: '例如：先讓他在低空練習穩定懸停',
+  outcomeChoice: '例如：參與者都能自己完成起飛和降落',
+  reflectionChoice: '例如：教別人時，要先講安全規則',
+  improvementChoice: '例如：準備一張步驟圖卡給參與者看',
+  aspirationChoice: '例如：考取無人機操作證',
+};
 
 function isOwn(key) {
   return Object.hasOwn(state.ownChoices ?? {}, key);
 }
 
+// 自己寫的期許常只寫目標（例如「考取無人機操作證」），放進成果時補上「我希望」。
+const OWN_PREFIX = { aspirationChoice: '我希望' };
+
 function optionText(key, options) {
   const value = state[key];
   if (!value) return '';
-  return isOwn(key) ? sentence(value) : options?.[value] ?? '';
+  if (!isOwn(key)) return options?.[value] ?? '';
+  const text = clean(value);
+  const prefix = OWN_PREFIX[key] && !/^(?:我|希望|期許|未來)/u.test(text) ? OWN_PREFIX[key] : '';
+  return sentence(prefix + text);
 }
 
 /* ---------- 把點選和短句組成段落 ---------- */
@@ -207,7 +224,7 @@ function cycleSections(profile = activeProfile()) {
     outcome: [optionText('outcomeChoice', copy.outcome), note('outcomeChoice'), sentence(state.outcome)],
     reflection: [optionText('reflectionChoice', guidance.reflection), note('reflectionChoice'), sentence(state.reflection)],
     improvement: [optionText('improvementChoice', guidance.improvement), note('improvementChoice')],
-    aspiration: [guidance.aspiration[state.aspirationChoice], choiceNote('aspirationChoice')],
+    aspiration: [optionText('aspirationChoice', guidance.aspiration), choiceNote('aspirationChoice')],
   };
   return Object.entries(parts)
     .map(([id, items]) => ({ id, heading: HEADINGS[id], text: [...new Set(items.filter(Boolean))].join('') }))
@@ -503,8 +520,8 @@ function chips(key, options, labelId, own = false) {
 function ownField(key) {
   const id = `own-${key}`;
   return `<div class="own-choice">
-    <label class="field-heading" for="${id}">用自己的話寫這個選項<span class="required-tag">必填</span></label>
-    <input type="text" id="${id}" data-own-input="${key}" maxlength="${OWN_MAX}" value="${escape(state[key])}" placeholder="選項裡沒有合適的？寫一個短句，例如：每週和學長一起檢查工具">
+    <label class="field-heading" for="${id}">用自己的話寫這個選項${OPTIONAL_OWN.includes(key) ? '' : '<span class="required-tag">必填</span>'}</label>
+    <input type="text" id="${id}" data-own-input="${key}" maxlength="${OWN_MAX}" value="${escape(state[key])}" placeholder="${escape(OWN_PLACEHOLDER[key] ?? '選項裡沒有合適的？寫一個短句，例如：每週和學長一起檢查工具')}">
     <p class="field-hint">${OWN_MIN}～${OWN_MAX} 字。會和選項一樣放進成果裡。</p>
   </div>`;
 }
@@ -523,12 +540,12 @@ function optionalNote(key, selected, prompt) {
   </details>`;
 }
 
-function selectionGroup(key, options, label, prompt = '') {
+function selectionGroup(key, options, label, prompt = '', own = false) {
   if (!options?.length) return '';
-  const selected = options.find(option => (typeof option === 'string' ? option : option.id) === state[key]);
+  const selected = isOwn(key) ? null : options.find(option => (typeof option === 'string' ? option : option.id) === state[key]);
   const labelId = `label-${key}`;
   return `<div class="selection-group"><span class="selection-heading" id="${labelId}">${label}</span>
-    ${chips(key, options, labelId)}${optionalNote(key, typeof selected === 'string' ? selected : selected?.label, prompt)}</div>`;
+    ${chips(key, options, labelId, own)}${optionalNote(key, typeof selected === 'string' ? selected : selected?.label, prompt)}</div>`;
 }
 
 function optionalFields(id, summary, body, open = false) {
@@ -633,7 +650,7 @@ function basicsPanel() {
       ${eventOptions.length ? `<div class="event-options"><div class="field-heading" id="label-event">${eventHeading}</div>${chips('event', eventOptions, 'label-event')}${optionalNote('event', getEventLabel(state.sport, state.event), '例如：我這次特別留意前 30 公尺')}</div>` : ''}
     </div>
     ${state.sport ? selectionGroup('context', CONTEXT_OPTIONS, '這次的場合（選填）', '例如：校內測驗在下雨後的跑道進行') : ''}` : ''}
-    ${cycle ? selectionGroup('role', profile.roles, '我的角色（選填）', sportsOn ? '例如：我是負責交棒的第二棒' : '例如：我負責量測和紀錄數據') : ''}
+    ${cycle ? selectionGroup('role', profile.roles, '我的角色（選填）', sportsOn ? '例如：我是負責交棒的第二棒' : '例如：我負責量測和紀錄數據', true) : ''}
     ${optionalFields('metadata', '姓名、班級、活動時間（建議填寫，會印在成果上）', metadata, Boolean(state.name || state.department || state.date))}`;
 }
 
@@ -666,7 +683,7 @@ function stagePanel(key) {
       state.reflectionChoice && `發現：${state.reflectionChoice}`,
     ].filter(Boolean).join('；');
     if (recall) before = `<p class="tip recall">根據你前面寫的（${escape(recall)}），下次要改哪裡？</p>`;
-    after = selectionGroup('aspirationChoice', Object.keys(guidance.aspiration), '我的期許（選填）', guidance.prompts.aspiration);
+    after = selectionGroup('aspirationChoice', Object.keys(guidance.aspiration), '我的期許（選填）', guidance.prompts.aspiration, true);
   }
   return `${panelIntro(`第 ${index + 1} 步｜${stage.title}`, stage.lead)}
     ${contextLine()}${before}

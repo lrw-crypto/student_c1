@@ -1,6 +1,6 @@
-import { getEventLabel } from './events.js';
+import { getEventLabel } from './events.js?v=2';
 import { getSportProfile } from './sports.js';
-import { PROJECT_TYPES } from './writing.js';
+import { PROJECT_TYPES } from './writing.js?v=2';
 
 const categorySubjects = {
   independent: '自主學習', club: '社團活動', leadership: '幹部工作', service: '服務學習',
