@@ -29,7 +29,7 @@ const themes = {
 };
 
 const defaultState = {
-  step: 0, mode: 'guided', type: '', customType: '', sport: '', customSport: '', event: '', context: '', title: '', name: '', department: '', date: '',
+  step: 0, mode: 'guided', type: '', customType: '', activityName: '', sport: '', customSport: '', event: '', context: '', title: '', name: '', department: '', date: '',
   role: '', focus: '', action: '', challengeChoice: '', challenge: '', outcomeChoice: '', outcome: '',
   reflectionChoice: '', reflection: '', improvementChoice: '', aspirationChoice: '', narrative: '', photos: [], layout: 'text-first',
   theme: 'blue', finalSections: null, sample: '', choiceNotes: {}, storyVariant: 0,
@@ -236,6 +236,15 @@ function briefValue() {
   return state.briefEdited ? state.brief : generatedBrief();
 }
 
+// 學生自己填的活動名稱，例如「無人機足球體驗志工」：大標題以它為主，不用自動猜的主題。
+function activityTitle() {
+  const activity = clean(state.activityName);
+  if (!activity) return '';
+  const category = trackCategory(state.type);
+  const subject = state.type === 'custom' ? clean(state.customType) : category?.titleSubject ?? category?.short ?? '';
+  return subject && !activity.includes(subject) ? `${subject}｜${activity}` : activity;
+}
+
 function categoryLabel() {
   return state.type === 'custom' ? clean(state.customType) : trackCategory(state.type)?.label ?? '';
 }
@@ -252,7 +261,7 @@ function report() {
   const contextLabel = getContextLabel(state.context);
   const label = categoryLabel();
   const cycle = !routeFlow();
-  const title = clean(state.title) || (cycle ? '' : routeTitle(routeId(), state)) || generateTitle({
+  const title = clean(state.title) || activityTitle() || (cycle ? '' : routeTitle(routeId(), state)) || generateTitle({
     ...state,
     reflectionChoice: state.reflectionChoice || state.improvementChoice || state.aspirationChoice,
     sportLabel: sport,
@@ -613,6 +622,10 @@ function basicsPanel() {
       ${state.type === 'summary' ? `<p class="tip">${escape(track.summaryTip)}</p>` : ''}
       ${optionalNote('type', state.type === 'custom' ? '自訂類別' : trackCategory(state.type)?.label, '例如：這是校慶的班際競賽')}
     </div>
+    ${field('activityName', '活動或成果名稱（建議填寫，會變成大標題）', { placeholder: '例如：無人機足球體驗志工', max: 30, hint: '寫你實際參加的活動、比賽或證照名稱。沒填的話，系統會依你點的選項自動取標題。' })}
+    ${titleCard(report())}
+    ${optionalFields('title-step1', '想整個標題自己寫？（選填）', `${field('title', '自訂完整標題', { placeholder: '例如：無人機足球體驗志工｜教學弟妹安全起飛', max: 64 })}
+      <button class="button button--quiet" type="button" data-auto-title ${clean(state.title) ? '' : 'hidden'}>使用自動標題</button>`, Boolean(clean(state.title)))}
     ${sportsOn ? `<div class="field sport-field"><div class="field-heading" id="sport-label">運動項目（選填）</div>
       <div class="sport-grid" role="group" aria-labelledby="sport-label">${sports}</div>
       ${state.sport === 'other' ? field('customSport', '自訂運動項目', { placeholder: '例如：羽球雙打', max: 35 }) : ''}

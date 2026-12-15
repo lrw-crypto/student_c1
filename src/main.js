@@ -95,7 +95,7 @@ async function show() {
     booted = id;
     applyTrack(setTrack(id));
     try {
-      await import('./app.js?v=12');
+      await import('./app.js?v=13');
     } catch (error) {
       console.error(error);
       document.getElementById('panel').innerHTML = '<p class="tip">小幫手載入失敗。請重新整理頁面；如果還是不行，換一個瀏覽器試試。</p>';
