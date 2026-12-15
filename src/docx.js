@@ -1,3 +1,5 @@
+import { MAX_PHOTOS, photoMaxHeight, planA4 } from './fit.js?v=1';
+
 const DOCX_TYPE = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 const XML_HEADER = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
 const WORD_NS = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
@@ -70,9 +72,10 @@ function readPhoto(photo, index) {
   };
 }
 
-function photoParagraph(photo) {
+function photoParagraph(photo, count, scale) {
   const maxWidth = Math.floor((TEXT_WIDTH / 2 - COLUMN_GAP / 2 - 80) * 635);
-  const maxHeight = 2070000;
+  // 和 PDF 一樣：張數越多每張越矮；整份縮小時照片也跟著縮（1pt = 12700 EMU）。
+  const maxHeight = Math.round(photoMaxHeight(count, scale) * 12700);
   const width = Math.max(1, Math.round(Math.min(maxWidth, maxHeight * photo.ratio)));
   const height = Math.max(1, Math.round(width / photo.ratio));
   const caption = String(photo.caption ?? '').trim();
@@ -103,18 +106,20 @@ function documentXml(report, photos) {
   const metadata = [school, name, date].filter(Boolean).join('　·　');
   const header = (type ? paragraph(type, 'ReportType') : '') + paragraph(title, 'Title')
     + (metadata ? paragraph(metadata, 'ReportMeta') : '');
-  const sections = (report.sections ?? []).filter(section => String(section.text ?? '').trim());
+  // 一張 A4：文字欄放不下的段落移到照片欄（照片下方），和 PDF 用同一份排版計畫。
+  const plan = report.plan ?? planA4(report);
   let content = '';
   if (photos.length) {
     const photosLeft = report.layout === 'photo-first';
-    const writtenWork = textParagraphs(sections);
-    const photosMarkup = paragraph('成果照片', 'Heading1') + photos.map(photoParagraph).join('');
+    const writtenWork = textParagraphs(plan.main);
+    const photosMarkup = paragraph('成果照片', 'Heading1')
+      + photos.map(photo => photoParagraph(photo, photos.length, plan.scale)).join('')
+      + textParagraphs(plan.side);
     content = table(photosLeft ? [photosMarkup, writtenWork] : [writtenWork, photosMarkup]);
-  } else if (sections.length === 1 && sections[0].id === 'story') {
-    content = textParagraphs(sections);
-  } else if (sections.length) {
-    const midpoint = Math.ceil(sections.length / 2);
-    content = table([textParagraphs(sections.slice(0, midpoint)), textParagraphs(sections.slice(midpoint))]);
+  } else if (plan.story) {
+    content = textParagraphs(plan.main);
+  } else if (plan.main.length || plan.side.length) {
+    content = table([textParagraphs(plan.main), textParagraphs(plan.side)]);
   }
   return `${XML_HEADER}<w:document xmlns:w="${WORD_NS}" xmlns:r="${RELATIONSHIP_NS}"
     xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"
@@ -123,21 +128,23 @@ function documentXml(report, photos) {
     <w:body>${header}${content}${sectionProperties()}</w:body></w:document>`;
 }
 
-function stylesXml(theme) {
+function stylesXml(theme, scale = 1) {
+  // 內容多時整份等比例縮小（字級單位是半點）。
+  const size = value => Math.max(1, Math.round(value * scale));
   const color = String(theme?.accent ?? '').replace(/^#/, '');
   const accent = /^[0-9a-f]{6}$/i.test(color) ? color.toUpperCase() : DEFAULT_ACCENT;
   const style = (id, label, properties, font, other = '') =>
     `<w:style w:type="paragraph" w:styleId="${id}"><w:name w:val="${label}"/><w:basedOn w:val="Normal"/>${other}<w:pPr>${properties}</w:pPr><w:rPr>${font}</w:rPr></w:style>`;
   return `${XML_HEADER}<w:styles xmlns:w="${WORD_NS}">
-    <w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Aptos" w:hAnsi="Aptos" w:eastAsia="Microsoft JhengHei" w:cs="Aptos"/><w:color w:val="263436"/><w:sz w:val="23"/><w:szCs w:val="23"/><w:lang w:val="zh-TW" w:eastAsia="zh-TW"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="150" w:line="340" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>
+    <w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Aptos" w:hAnsi="Aptos" w:eastAsia="Microsoft JhengHei" w:cs="Aptos"/><w:color w:val="263436"/><w:sz w:val="${size(23)}"/><w:szCs w:val="${size(23)}"/><w:lang w:val="zh-TW" w:eastAsia="zh-TW"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="${size(150)}" w:line="${size(340)}" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>
     <w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style>
     ${style('ReportType', 'Report Type', '<w:keepNext/><w:spacing w:after="85"/>', `<w:b/><w:color w:val="${accent}"/><w:sz w:val="20"/>`)}
     ${style('Title', 'Title', '<w:keepLines/><w:spacing w:before="20" w:after="180" w:line="270" w:lineRule="auto"/>', '<w:b/><w:color w:val="172D2A"/><w:sz w:val="46"/>', '<w:qFormat/>')}
     ${style('ReportMeta', 'Report Metadata', '<w:spacing w:after="305"/>', '<w:color w:val="536360"/><w:sz w:val="20"/>')}
-    ${style('Heading1', 'heading 1', '<w:keepNext/><w:keepLines/><w:spacing w:before="115" w:after="80"/><w:outlineLvl w:val="0"/>', `<w:b/><w:color w:val="${accent}"/><w:sz w:val="27"/>`, '<w:next w:val="BodyText"/><w:qFormat/>')}
-    ${style('BodyText', 'Body Text', '<w:widowControl/><w:spacing w:after="150" w:line="345" w:lineRule="auto"/>', '<w:sz w:val="23"/>', '<w:qFormat/>')}
+    ${style('Heading1', 'heading 1', `<w:keepNext/><w:keepLines/><w:spacing w:before="${size(115)}" w:after="${size(80)}"/><w:outlineLvl w:val="0"/>`, `<w:b/><w:color w:val="${accent}"/><w:sz w:val="${size(27)}"/>`, '<w:next w:val="BodyText"/><w:qFormat/>')}
+    ${style('BodyText', 'Body Text', `<w:widowControl/><w:spacing w:after="${size(150)}" w:line="${size(345)}" w:lineRule="auto"/>`, `<w:sz w:val="${size(23)}"/>`, '<w:qFormat/>')}
     ${style('Photo', 'Photo', '<w:keepLines/><w:spacing w:before="130" w:after="65"/><w:jc w:val="center"/>', '')}
-    ${style('Caption', 'Caption', '<w:keepLines/><w:spacing w:after="150"/><w:jc w:val="center"/>', '<w:color w:val="536360"/><w:sz w:val="20"/>')}
+    ${style('Caption', 'Caption', `<w:keepLines/><w:spacing w:after="${size(150)}"/><w:jc w:val="center"/>`, `<w:color w:val="536360"/><w:sz w:val="${size(20)}"/>`)}
     </w:styles>`;
 }
 
@@ -220,12 +227,14 @@ function zipBlob(entries) {
 }
 
 export function buildDocx(report) {
-  const photos = (report.photos ?? []).map(readPhoto);
+  const photos = (report.photos ?? []).slice(0, MAX_PHOTOS).map(readPhoto);
+  const plan = planA4(report);
+  report = { ...report, plan };
   return zipBlob([
     ['[Content_Types].xml', CONTENT_TYPES],
     ['_rels/.rels', ROOT_RELATIONSHIPS],
     ['word/document.xml', documentXml(report, photos)],
-    ['word/styles.xml', stylesXml(report.theme)],
+    ['word/styles.xml', stylesXml(report.theme, plan.scale)],
     ['word/_rels/document.xml.rels', wordRelationships(photos)],
     ...photos.map(photo => [`word/${photo.path}`, photo.data])
   ]);

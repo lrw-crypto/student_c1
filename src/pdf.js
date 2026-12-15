@@ -1,69 +1,12 @@
-const PAGE_WIDTH = 595.28;
-const PAGE_HEIGHT = 841.89;
-const MARGIN = 48;
-const GUTTER = 24;
-const COLUMN_WIDTH = (PAGE_WIDTH - 2 * MARGIN - GUTTER) / 2;
-const BODY_BOTTOM = PAGE_HEIGHT - MARGIN;
-const PRINT_SCALE = 2.8;
+import {
+  PAGE_WIDTH, PAGE_HEIGHT, MARGIN, GUTTER, COLUMN_WIDTH, BODY_BOTTOM, MAX_PHOTOS,
+  font, wrapText, metrics, photoSize, planA4,
+} from './fit.js?v=1';
 
-const FONT = '"Noto Sans TC", "Noto Sans CJK TC", "PingFang TC", "Microsoft JhengHei", sans-serif';
+const PRINT_SCALE = 2.8;
 const INK = '#172d2a';
 const MUTED = '#475e56';
 const LINE = '#dce5df';
-const BODY_SIZE = 11.5;
-const BODY_LINE = 18;
-const HEADING_HEIGHT = 24;
-const CAPTION_SIZE = 9.5;
-const CAPTION_LINE = 15;
-const ITEM_GAP = 15;
-
-const wordSegmenter = typeof Intl.Segmenter === 'function'
-  ? new Intl.Segmenter('zh-Hant', { granularity: 'word' })
-  : null;
-const characterSegmenter = typeof Intl.Segmenter === 'function'
-  ? new Intl.Segmenter('zh-Hant', { granularity: 'grapheme' })
-  : null;
-
-function font(size, weight = 400) {
-  return `${weight} ${size}px ${FONT}`;
-}
-
-function wrapText(context, text, width, typeface) {
-  context.font = typeface;
-  return String(text).replace(/\r\n?/g, '\n').split('\n').flatMap(paragraph => {
-    const tokens = wordSegmenter
-      ? Array.from(wordSegmenter.segment(paragraph.trim()), part => part.segment)
-      : paragraph.trim().match(/[\p{Script=Latin}\d]+|./gu) ?? [];
-    const lines = [];
-    let current = '';
-
-    for (const token of tokens) {
-      const candidate = (current + token).trimStart();
-      const overhang = /^[，。！？：；、）】」』》…]$/u.test(token) ? 8 : 0;
-      if (context.measureText(candidate).width <= width + overhang) {
-        current = candidate;
-        continue;
-      }
-      if (current) lines.push(current.trimEnd());
-      current = token.trimStart();
-      if (context.measureText(current).width <= width) continue;
-
-      const characters = characterSegmenter
-        ? Array.from(characterSegmenter.segment(current), part => part.segment)
-        : Array.from(current);
-      current = '';
-      for (const character of characters) {
-        if (current && context.measureText(current + character).width > width) {
-          lines.push(current.trimEnd());
-          current = '';
-        }
-        current += character;
-      }
-    }
-    lines.push(current.trimEnd());
-    return lines;
-  });
-}
 
 function drawLines(context, lines, x, y, lineHeight, typeface, color = INK) {
   context.font = typeface;
@@ -86,41 +29,36 @@ function loadImage(photo) {
   });
 }
 
-async function photoItems(context, photos) {
+async function photoItems(context, photos, m) {
   const images = await Promise.all(photos.map(loadImage));
   return images.map((image, index) => {
-    const scale = Math.min(COLUMN_WIDTH / image.naturalWidth, 185 / image.naturalHeight);
+    const { width, height } = photoSize({ width: image.naturalWidth, height: image.naturalHeight }, photos.length, m.scale);
     const caption = String(photos[index].caption ?? '').trim();
     return {
       image,
-      width: image.naturalWidth * scale,
-      height: image.naturalHeight * scale,
+      width,
+      height,
       heading: index === 0 ? '成果照片' : '',
-      lines: caption ? wrapText(context, caption, COLUMN_WIDTH, font(CAPTION_SIZE)) : [],
+      lines: caption ? wrapText(context, caption, COLUMN_WIDTH, font(m.caption)) : [],
       position: 0,
     };
   });
 }
 
-function splitTextItems(items) {
-  const midpoint = Math.ceil(items.length / 2);
-  return [items.slice(0, midpoint), items.slice(midpoint)];
-}
-
-function drawColumn(context, items, x, top, accent) {
+function drawColumn(context, items, x, top, accent, m) {
   let y = top;
   while (items.length) {
     const item = items[0];
     const heading = !item.position && item.heading;
-    const headingHeight = heading ? HEADING_HEIGHT : 0;
-    const imageHeight = item.image ? item.height + (item.lines.length ? 6 : 0) : 0;
-    const lineHeight = item.image || item.captionContinued ? CAPTION_LINE : BODY_LINE;
+    const headingHeight = heading ? m.headingHeight : 0;
+    const imageHeight = item.image ? item.height + (item.lines.length ? m.photoGap : 0) : 0;
+    const lineHeight = item.image || item.captionContinued ? m.captionLine : m.line;
     const hasText = item.position < item.lines.length;
-    if (y + headingHeight + imageHeight + (hasText ? lineHeight : 0) > BODY_BOTTOM) break;
+    if (y + headingHeight + imageHeight + (hasText ? lineHeight : 0) > BODY_BOTTOM + 0.5) break;
 
     if (heading) {
-      drawLines(context, [heading], x, y, HEADING_HEIGHT, font(13.5, 700), accent);
-      y += HEADING_HEIGHT;
+      drawLines(context, [heading], x, y, m.headingHeight, font(m.heading, 700), accent);
+      y += m.headingHeight;
       item.heading = '';
     }
     if (item.image) {
@@ -130,15 +68,15 @@ function drawColumn(context, items, x, top, accent) {
       item.captionContinued = true;
     }
 
-    const count = Math.floor((BODY_BOTTOM - y) / lineHeight);
+    const count = Math.floor((BODY_BOTTOM + 0.5 - y) / lineHeight);
     const lines = item.lines.slice(item.position, item.position + count);
-    const typeface = item.captionContinued ? font(CAPTION_SIZE) : font(BODY_SIZE);
+    const typeface = item.captionContinued ? font(m.caption) : font(m.body);
     y = drawLines(context, lines, x, y, lineHeight, typeface, item.captionContinued ? MUTED : INK);
     item.position += lines.length;
     if (item.position < item.lines.length) break;
 
     items.shift();
-    y += ITEM_GAP;
+    y += m.gap;
   }
   return y;
 }
@@ -193,18 +131,20 @@ async function renderPages(report) {
 
   context.scale(canvas.width / PAGE_WIDTH, canvas.height / PAGE_HEIGHT);
   const accent = /^#[0-9a-f]{6}$/i.test(report.theme?.accent) ? report.theme.accent : '#216149';
-  const sections = (report.sections ?? []).filter(section => String(section.text ?? '').trim());
-  const photos = await photoItems(context, report.photos ?? []);
-  const fullWidthStory = !photos.length && sections.length === 1 && sections[0].id === 'story';
+  // 一張 A4：文字放不下的段落移到照片欄，再不夠就整份縮小。
+  const plan = planA4(report, context);
+  const m = metrics(plan.scale);
+  const photos = await photoItems(context, (report.photos ?? []).slice(0, MAX_PHOTOS), m);
+  const fullWidthStory = plan.story;
   const textWidth = fullWidthStory ? PAGE_WIDTH - 2 * MARGIN : COLUMN_WIDTH;
-  const text = sections.map(section => ({
+  const toItems = list => list.map(section => ({
     heading: String(section.heading ?? ''),
-    lines: wrapText(context, String(section.text).trim(), textWidth, font(BODY_SIZE)),
+    lines: wrapText(context, String(section.text).trim(), textWidth, font(m.body)),
     position: 0,
   }));
-  const [left, right] = photos.length
-    ? report.layout === 'photo-first' ? [photos, text] : [text, photos]
-    : splitTextItems(text);
+  const text = toItems(plan.main);
+  const side = [...photos, ...toItems(plan.side)];
+  const [left, right] = photos.length && report.layout === 'photo-first' ? [side, text] : [text, side];
 
   const pages = [];
   do {
@@ -212,8 +152,8 @@ async function renderPages(report) {
     context.fillStyle = '#ffffff';
     context.fillRect(0, 0, PAGE_WIDTH, PAGE_HEIGHT);
     const top = drawHeader(context, report, accent, pageNumber);
-    const leftEnd = drawColumn(context, left, MARGIN, top, accent);
-    const rightEnd = drawColumn(context, right, MARGIN + COLUMN_WIDTH + GUTTER, top, accent);
+    const leftEnd = drawColumn(context, left, MARGIN, top, accent, m);
+    const rightEnd = drawColumn(context, right, MARGIN + COLUMN_WIDTH + GUTTER, top, accent, m);
     const bottom = Math.max(leftEnd, rightEnd);
     if (bottom === top && (left.length || right.length)) {
       throw new Error('標題或基本資料太長，請縮短後再下載 PDF。');

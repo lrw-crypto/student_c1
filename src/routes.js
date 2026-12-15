@@ -47,7 +47,7 @@ const ROUTE_FLOWS = {
   honor: {
     completionLabel: '肯定的五個重點（都要完成）',
     checkLine: '有寫出：這是什麼肯定、平常做到的事、我怎麼堅持、這份肯定的意義、接下來的行動。',
-    photoHint: '獎狀、獎學金證明、頒獎照片、和師長的合照都可以。2～4 張就好，存成 PDF 才不會超過 4MB。照片裡的其他人要先問過同意，或把臉遮住。',
+    photoHint: '獎狀、獎學金證明、頒獎照片、和師長的合照都可以。1～3 張就好，才排得進一張 A4。照片裡的其他人要先問過同意，或把臉遮住。',
     captionPrompt: '例如：和導師在頒獎典禮合照',
     titleTip: '可以在下面「修改標題和內文」，把獎項名稱放進標題，例如：勤學獎助學金｜兼顧訓練與課業。',
     evidence: [
@@ -207,7 +207,7 @@ const ROUTE_FLOWS = {
   experience: {
     completionLabel: '參加活動的五個重點（都要完成）',
     checkLine: '有寫出：參加什麼活動、我做了什麼、印象最深的一刻、我的收穫、怎麼學以致用。',
-    photoHint: '研習或結業證明、活動照片、筆記或學習單都可以。2～4 張就好，存成 PDF 才不會超過 4MB。照片裡的其他人要先問過同意，或把臉遮住。',
+    photoHint: '研習或結業證明、活動照片、筆記或學習單都可以。1～3 張就好，才排得進一張 A4。照片裡的其他人要先問過同意，或把臉遮住。',
     captionPrompt: '例如：講座中和隊友練習貼紮',
     titleTip: '可以在下面「修改標題和內文」，把活動名稱放進標題，例如：運動防護講座｜學會腳踝貼紮。',
     evidence: [
@@ -381,11 +381,18 @@ function repeats(copy, note) {
 }
 
 // 依每一步的 compose 設定，把選項句和學生寫的一句話排成段落。
+// 選項句：學生按「自己寫」時，用學生自己寫的那個選項。
+function chosenText(options, state, key) {
+  const value = state[key];
+  if (!value) return '';
+  return Object.hasOwn(state.ownChoices ?? {}, key) ? terminated(value) : options?.[value] ?? '';
+}
+
 export function routeSectionText(stage, state, note) {
-  const chosen = stage.options[state[stage.key]] ?? '';
+  const chosen = chosenText(stage.options, state, stage.key);
   const pieces = {
     copy: repeats(chosen, note) ? '' : chosen,
-    extra: stage.extra ? stage.extra.options[state[stage.extra.key]] ?? '' : '',
+    extra: stage.extra ? chosenText(stage.extra.options, state, stage.extra.key) : '',
     note: terminated(note),
   };
   return [...new Set(stage.compose.map(part => pieces[part]).filter(Boolean))].join('');
@@ -404,7 +411,7 @@ export function composeRouteBrief(routeId, state, notes, variant = 0) {
   // 先試學生的句子；放不下 100 字時，改用比較短的選項句；再放不下就跳過。
   const candidates = key => {
     const own = terminated(notes[key]);
-    const chosen = terminated(stageOf(key)?.options[state[key]]);
+    const chosen = terminated(chosenText(stageOf(key)?.options, state, key));
     return (copy.includes(key) ? [chosen, own] : [own, chosen]).filter(Boolean);
   };
   const arrange = items => order.filter(key => items.has(key)).map(key => items.get(key)).join('');
