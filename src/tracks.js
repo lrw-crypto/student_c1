@@ -42,6 +42,8 @@ export const TRACKS = {
     kicker: '高中・普通科',
     storage: 'student-c1-high-school-portfolio',
     classExample: '例如：高二體育班',
+    // 高中體育班有運動項目可點；高職版不顯示運動項目。
+    sports: true,
     summaryTip: 'N 多元表現綜整心得：申請大學時以 800 字、3 張圖為限，用來串起高中三年的多元表現。這裡可以先把一段經歷整理好，當作綜整心得的素材。',
     who: '普通科、綜高學術學程，例如體育班普通科',
     destination: '升大學「個人申請」',
@@ -80,6 +82,7 @@ export const TRACKS = {
     kicker: '高職・技術型高中',
     storage: 'student-c1-vocational-portfolio',
     classExample: '例如：高二汽車科',
+    sports: false,
     summaryTip: 'D-1 多元表現綜整心得：升學時自行上傳 1 個 PDF（4MB 以內），用來串起 C-1～C-8 的多元表現；字數和頁數依各校系規定。這裡可以先把一段經歷整理好，當作綜整心得的素材。',
     who: '機械、電機電子、商業管理、設計、餐旅等專業群科，或綜高專門學程',
     destination: '升科大「四技二專甄選入學」',

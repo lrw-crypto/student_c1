@@ -1,5 +1,5 @@
 import { getProjectType } from './writing.js';
-import { activeTrack, trackCategory, trackCategories, categoryTag } from './tracks.js?v=1';
+import { activeTrack, trackCategory, trackCategories, categoryTag } from './tracks.js?v=2';
 import { SPORT_PROFILES, getSportProfile } from './sports.js?v=2';
 import { EXAMPLES } from './examples.js?v=6';
 import { CONTEXT_OPTIONS, EVIDENCE_OPTIONS, getContextLabel, getEventOptions, getEventLabel, getEvidenceLabel } from './events.js';
@@ -7,15 +7,16 @@ import { generateTitle } from './titles.js?v=3';
 import { composeStory, countStoryCharacters, STORY_VARIANT_COUNT } from './story.js?v=4';
 import { getReflectionOptions } from './reflections.js';
 import { clearDraft, loadDraft, preparePhoto, saveDraft, useStore } from './storage.js?v=2';
-import { downloadDocx } from './docx.js?v=2';
-import { downloadPdf } from './pdf.js?v=2';
+import { downloadDocx } from './docx.js?v=3';
+import { downloadPdf } from './pdf.js?v=3';
+import { MAX_PHOTOS, PAGE_WIDTH, photoMaxHeight, planA4 } from './fit.js?v=1';
 import {
   STEPS, STAGES, STAGE_KEYS, NOTE_MIN, SOLVE_OPTIONS, STATUS_OPTIONS, stageExample, UPLOAD_SPECS, CHECK_ITEMS,
 } from './cycle.js?v=2';
 import {
   ROUTES, ROUTE_HELP, ROUTE_IDS, ROUTE_FIELDS, ROUTE_EVIDENCE, ROUTE_BRIEF_VARIANTS,
   getRoute, getFlow, findRouteField, routeSectionText, composeRouteBrief, routeTitle,
-} from './routes.js?v=2';
+} from './routes.js?v=3';
 
 // 高中版或高職版：由首頁（main.js）在載入這個檔案前決定。
 const track = activeTrack();
@@ -33,10 +34,11 @@ const defaultState = {
   reflectionChoice: '', reflection: '', improvementChoice: '', aspirationChoice: '', narrative: '', photos: [], layout: 'text-first',
   theme: 'blue', finalSections: null, sample: '', choiceNotes: {}, storyVariant: 0,
   solveChoice: '', statusChoice: '', stageNotes: {}, brief: '', briefEdited: false, checks: {},
-  route: '', ...Object.fromEntries(ROUTE_FIELDS.map(key => [key, ''])),
+  route: '', ownChoices: {}, ...Object.fromEntries(ROUTE_FIELDS.map(key => [key, ''])),
 };
 const BRIEF_LIMIT = 100;
-const maxPhotos = 6;
+// 一張 A4 成果：照片 1～3 張。
+const maxPhotos = MAX_PHOTOS;
 const noteLimit = 50;
 const scopedChoices = ['context', 'role', 'aspirationChoice'];
 const choiceNoteFields = { sport: 'sport', event: 'event', type: 'type', context: 'context', role: 'role', aspirationChoice: 'aspiration' };
@@ -52,7 +54,7 @@ const ui = Object.fromEntries(
 
 function newDraft(values = {}) {
   return {
-    ...defaultState, photos: [], choiceNotes: {}, stageNotes: {}, checks: {},
+    ...defaultState, photos: [], choiceNotes: {}, stageNotes: {}, checks: {}, ownChoices: {},
     storyVariant: Math.floor(Math.random() * STORY_VARIANT_COUNT), ...values,
   };
 }
@@ -168,6 +170,22 @@ function stageNote(key) {
   return String(state.stageNotes?.[key] ?? '');
 }
 
+/* ---------- 選項不夠用：「自己寫」 ---------- */
+// 必選的選項不一定剛好符合學生的經歷，可以改成自己寫一個選項。
+// 自己寫的文字直接存在 state[key]，並在 ownChoices 標記這一題是自己寫的。
+const OWN_MIN = 2;
+const OWN_MAX = 40;
+
+function isOwn(key) {
+  return Object.hasOwn(state.ownChoices ?? {}, key);
+}
+
+function optionText(key, options) {
+  const value = state[key];
+  if (!value) return '';
+  return isOwn(key) ? sentence(value) : options?.[value] ?? '';
+}
+
 /* ---------- 把點選和短句組成段落 ---------- */
 function routeSections() {
   return routeFlow().stages
@@ -183,12 +201,12 @@ function cycleSections(profile = activeProfile()) {
   const roleLine = state.role ? `${copy.rolePrefix ?? '我負責'}${state.role}。` : '';
   const setupNotes = ['type', 'sport', 'event', 'context', 'role'].map(choiceNote);
   const parts = {
-    action: [roleLine, copy.focus?.[state.focus], note('focus'), ...setupNotes, sentence(state.action), state.mode === 'narrative' ? sentence(state.narrative) : ''],
-    challenge: [copy.challenge?.[state.challengeChoice], note('challengeChoice'), sentence(state.challenge)],
-    solve: [SOLVE_OPTIONS[state.solveChoice], note('solveChoice'), STATUS_OPTIONS[state.statusChoice]],
-    outcome: [copy.outcome?.[state.outcomeChoice], note('outcomeChoice'), sentence(state.outcome)],
-    reflection: [guidance.reflection[state.reflectionChoice], note('reflectionChoice'), sentence(state.reflection)],
-    improvement: [guidance.improvement[state.improvementChoice], note('improvementChoice')],
+    action: [roleLine, optionText('focus', copy.focus), note('focus'), ...setupNotes, sentence(state.action), state.mode === 'narrative' ? sentence(state.narrative) : ''],
+    challenge: [optionText('challengeChoice', copy.challenge), note('challengeChoice'), sentence(state.challenge)],
+    solve: [optionText('solveChoice', SOLVE_OPTIONS), note('solveChoice'), optionText('statusChoice', STATUS_OPTIONS)],
+    outcome: [optionText('outcomeChoice', copy.outcome), note('outcomeChoice'), sentence(state.outcome)],
+    reflection: [optionText('reflectionChoice', guidance.reflection), note('reflectionChoice'), sentence(state.reflection)],
+    improvement: [optionText('improvementChoice', guidance.improvement), note('improvementChoice')],
     aspiration: [guidance.aspiration[state.aspirationChoice], choiceNote('aspirationChoice')],
   };
   return Object.entries(parts)
@@ -259,7 +277,7 @@ function report() {
     department: [...new Set([clean(state.department), ...(cycle ? [subject, contextLabel] : [])].filter(Boolean))].join('　·　'),
     date: clean(state.date),
     sections: sections.map(({ id, heading, text }) => ({ id, heading, text: clean(text) })).filter(section => section.text),
-    photos: state.photos.map(photo => ({ ...photo, caption: clean(photo.caption) || evidenceLabel(photo.captionType) })),
+    photos: state.photos.slice(0, maxPhotos).map(photo => ({ ...photo, caption: clean(photo.caption) || evidenceLabel(photo.captionType) })),
     layout: state.layout,
     theme: themes[state.theme] ?? themes.blue,
   };
@@ -271,6 +289,7 @@ function noteReady(key) {
 }
 
 function validChoice(key, profile = activeProfile()) {
+  if (isOwn(key)) return countStoryCharacters(clean(state[key])) >= OWN_MIN;
   return stageOptions(key, profile).includes(state[key]);
 }
 
@@ -341,7 +360,7 @@ function hasMaterial(data = report()) {
 function hasDraft() {
   return Object.keys(defaultState).some(key => {
     if (key === 'photos') return state.photos.length > 0;
-    if (['choiceNotes', 'stageNotes', 'checks'].includes(key)) return Object.keys(state[key] ?? {}).length > 0;
+    if (['choiceNotes', 'stageNotes', 'checks', 'ownChoices'].includes(key)) return Object.keys(state[key] ?? {}).length > 0;
     if (key === 'step' || key === 'storyVariant') return false;
     return state[key] !== defaultState[key];
   });
@@ -387,12 +406,22 @@ function preview() {
   ui.paper.classList.remove('paper--story-only');
   const meta = [data.name, data.department, data.date].filter(Boolean).join('　·　');
   const text = section => `<section class="paper-section"><h3>${escape(section.heading)}</h3><p>${escape(section.text)}</p></section>`;
-  const split = Math.ceil(sections.length / 2);
-  const textBlocks = photos.length ? sections : sections.slice(0, split);
-  let left = textBlocks.map(text).join('');
+  // 和 PDF 用同一份排版：文字欄放不下的段落移到照片下方，再不夠就整份縮小。
+  const plan = planA4(data);
+  ui.paper.style.setProperty('--fit', String(plan.scale));
+  // 照片高度上限和 PDF 一樣，以紙張寬度的比例換算。
+  ui.paper.style.setProperty('--photo-max', `${(photoMaxHeight(photos.length, plan.scale) / PAGE_WIDTH * 100).toFixed(2)}cqi`);
+  ui.paper.classList.toggle('paper--overflow', !plan.fits);
+  if (sections.length && !plan.fits) {
+    ui['preview-summary'].textContent += '　·　超過一頁 A4，請刪短內容';
+    ui['preview-summary'].classList.add('over-limit');
+  } else if (sections.length && plan.scale < 1) {
+    ui['preview-summary'].textContent += `　·　字已縮到 ${Math.round(plan.scale * 100)}%，剛好一頁`;
+  }
+  let left = plan.main.map(text).join('');
   let right = photos.length
-    ? `<section class="paper-section"><h3>成果照片</h3>${renderPhotos(photos)}</section>`
-    : sections.slice(split).map(text).join('');
+    ? `<section class="paper-section"><h3>成果照片</h3>${renderPhotos(photos)}</section>${plan.side.map(text).join('')}`
+    : plan.side.map(text).join('');
   if (photos.length && state.layout === 'photo-first') [left, right] = [right, left];
   if (!hasContent) {
     left = `<div class="preview-empty" aria-hidden="true"><span></span><i></i><i></i><i></i><span></span><i></i><i></i></div>`;
@@ -451,13 +480,24 @@ function field(key, label, options = {}) {
     : `<input ${attributes} type="text" value="${escape(value)}">`}${hint ? `<p class="field-hint" id="hint-${key}">${escape(hint)}</p>` : ''}</div>`;
 }
 
-function chips(key, options, labelId) {
+function chips(key, options, labelId, own = false) {
   if (!options?.length) return '';
+  const mine = own && isOwn(key);
   const buttons = options.map(option => {
     const { id, label: text } = typeof option === 'string' ? { id: option, label: option } : option;
-    return `<button type="button" class="chip" data-choice="${key}" data-value="${escape(id)}" aria-pressed="${state[key] === id}">${escape(text)}</button>`;
+    return `<button type="button" class="chip" data-choice="${key}" data-value="${escape(id)}" aria-pressed="${!mine && state[key] === id}">${escape(text)}</button>`;
   }).join('');
-  return `<div class="chipset" role="group" aria-labelledby="${labelId}">${buttons}</div>`;
+  const ownButton = own ? `<button type="button" class="chip chip--own" data-own-choice="${key}" aria-pressed="${mine}">✎ 都不符合，自己寫</button>` : '';
+  return `<div class="chipset" role="group" aria-labelledby="${labelId}">${buttons}${ownButton}</div>${mine ? ownField(key) : ''}`;
+}
+
+function ownField(key) {
+  const id = `own-${key}`;
+  return `<div class="own-choice">
+    <label class="field-heading" for="${id}">用自己的話寫這個選項<span class="required-tag">必填</span></label>
+    <input type="text" id="${id}" data-own-input="${key}" maxlength="${OWN_MAX}" value="${escape(state[key])}" placeholder="選項裡沒有合適的？寫一個短句，例如：每週和學長一起檢查工具">
+    <p class="field-hint">${OWN_MIN}～${OWN_MAX} 字。會和選項一樣放進成果裡。</p>
+  </div>`;
 }
 
 function optionalNote(key, selected, prompt) {
@@ -559,9 +599,11 @@ function basicsPanel() {
       ${field('department', '班級或校隊', { placeholder: track.classExample, max: 36 })}
     </div>
     ${field('date', '活動時間', { placeholder: '例如：高二下學期', max: 36 })}`;
-  return `${panelIntro('第 1 步｜選這次想記錄的項目', cycle
-    ? '先選這份成果是哪一種，再點多元表現類別、運動項目和場合。沒有運動項目也可以。'
-    : '先選這份成果是哪一種，再點多元表現類別。')}
+  const sportsOn = cycle && track.sports;
+  return `${panelIntro('第 1 步｜選這次想記錄的項目', !cycle
+    ? '先選這份成果是哪一種，再點多元表現類別。'
+    : sportsOn ? '先選這份成果是哪一種，再點多元表現類別、運動項目和場合。沒有運動項目也可以。'
+      : '先選這份成果是哪一種，再點多元表現類別和你的角色。')}
     ${routePicker()}
     <div class="field"><div class="field-heading" id="activity-label">${escape(track.name)}多元表現類別（代碼 ${escape(track.codeRange)}）<span class="required-tag">必選</span></div>
       <p class="field-hint type-hint">${escape(routeTip || track.typeHint)}</p>
@@ -571,14 +613,14 @@ function basicsPanel() {
       ${state.type === 'summary' ? `<p class="tip">${escape(track.summaryTip)}</p>` : ''}
       ${optionalNote('type', state.type === 'custom' ? '自訂類別' : trackCategory(state.type)?.label, '例如：這是校慶的班際競賽')}
     </div>
-    ${cycle ? `<div class="field sport-field"><div class="field-heading" id="sport-label">運動項目（選填）</div>
+    ${sportsOn ? `<div class="field sport-field"><div class="field-heading" id="sport-label">運動項目（選填）</div>
       <div class="sport-grid" role="group" aria-labelledby="sport-label">${sports}</div>
       ${state.sport === 'other' ? field('customSport', '自訂運動項目', { placeholder: '例如：羽球雙打', max: 35 }) : ''}
       ${optionalNote('sport', getSportProfile(state.sport)?.label, '例如：我從高一開始練習這個項目')}
       ${eventOptions.length ? `<div class="event-options"><div class="field-heading" id="label-event">${eventHeading}</div>${chips('event', eventOptions, 'label-event')}${optionalNote('event', getEventLabel(state.sport, state.event), '例如：我這次特別留意前 30 公尺')}</div>` : ''}
     </div>
-    ${state.sport ? selectionGroup('context', CONTEXT_OPTIONS, '這次的場合（選填）', '例如：校內測驗在下雨後的跑道進行') : ''}
-    ${selectionGroup('role', profile.roles, '我的角色（選填）', '例如：我是負責交棒的第二棒')}` : ''}
+    ${state.sport ? selectionGroup('context', CONTEXT_OPTIONS, '這次的場合（選填）', '例如：校內測驗在下雨後的跑道進行') : ''}` : ''}
+    ${cycle ? selectionGroup('role', profile.roles, '我的角色（選填）', sportsOn ? '例如：我是負責交棒的第二棒' : '例如：我負責量測和紀錄數據') : ''}
     ${optionalFields('metadata', '姓名、班級、活動時間（建議填寫，會印在成果上）', metadata, Boolean(state.name || state.department || state.date))}`;
 }
 
@@ -596,7 +638,7 @@ function stagePanel(key) {
     const problem = state.challengeChoice ? `${state.challengeChoice}${stageNote('challengeChoice') ? `：${clean(stageNote('challengeChoice'))}` : ''}` : '';
     if (problem) before = `<p class="tip recall">你寫的問題是「${escape(problem)}」</p>`;
     after = `<div class="selection-group"><span class="selection-heading" id="label-statusChoice">問題解決了多少？（點一個）<span class="required-tag">必選</span></span>
-      ${chips('statusChoice', Object.keys(STATUS_OPTIONS), 'label-statusChoice')}<p class="field-hint">誠實點選就好。還沒完全解決，下次改進的步驟會用到。</p></div>`;
+      ${chips('statusChoice', Object.keys(STATUS_OPTIONS), 'label-statusChoice', true)}<p class="field-hint">誠實點選就好。還沒完全解決，下次改進的步驟會用到。</p></div>`;
   }
   if (key === 'challengeChoice') {
     before = `<div class="tip route-switch"><p>這份成果其實是<b>得獎、獎學金、表揚</b>，或是<b>參加講座、營隊、參訪</b>，沒有真的遇到問題？不用硬寫一個問題，換一種寫法：</p>
@@ -616,7 +658,7 @@ function stagePanel(key) {
   return `${panelIntro(`第 ${index + 1} 步｜${stage.title}`, stage.lead)}
     ${contextLine()}${before}
     <div class="selection-group stage-choice"><span class="selection-heading" id="${labelId}">${escape(stage.chipLabel)}<span class="required-tag">必選</span></span>
-      ${chips(key, stageOptions(key, profile, guidance), labelId)}</div>
+      ${chips(key, stageOptions(key, profile, guidance), labelId, true)}</div>
     ${stageNoteField(key, stage.noteLabel, help, example)}
     ${exampleBox(example)}
     ${after}`;
@@ -626,11 +668,11 @@ function routeStagePanel(stage, index) {
   const labelId = `label-${stage.key}`;
   const extra = stage.extra ? `<div class="selection-group route-extra"><span class="selection-heading" id="label-${stage.extra.key}">${escape(stage.extra.label)}${stage.extra.required ? '<span class="required-tag">必選</span>' : ''}</span>
       ${stage.extra.hint ? `<p class="field-hint extra-hint">${escape(stage.extra.hint)}</p>` : ''}
-      ${chips(stage.extra.key, Object.keys(stage.extra.options), `label-${stage.extra.key}`)}</div>` : '';
+      ${chips(stage.extra.key, Object.keys(stage.extra.options), `label-${stage.extra.key}`, true)}</div>` : '';
   return `${panelIntro(`第 ${index + 1} 步｜${escape(stage.panelTitle)}`, escape(stage.lead))}
     ${contextLine()}${extra}
     <div class="selection-group stage-choice"><span class="selection-heading" id="${labelId}">${escape(stage.chipLabel)}<span class="required-tag">必選</span></span>
-      ${chips(stage.key, Object.keys(stage.options), labelId)}</div>
+      ${chips(stage.key, Object.keys(stage.options), labelId, true)}</div>
     ${stageNoteField(stage.key, stage.noteLabel, stage.help, stage.example)}
     ${exampleBox(stage.example)}
     ${stage.photos ? photoBlock() : ''}`;
@@ -658,7 +700,7 @@ function photoCards() {
 function photoBlock() {
   return `<div class="field">
       <div class="field-heading">放上照片或證明 <span class="required-tag">至少 1 張</span> <span class="field-hint">（${state.photos.length} / ${maxPhotos}）</span></div>
-      <p class="field-hint">${escape(routeFlow()?.photoHint ?? '成績單、獎狀、訓練紀錄表、比賽或練習照片都可以。2～4 張就好，存成 PDF 才不會超過 4MB。別人的臉要遮住。')}</p>
+      <p class="field-hint">${escape(routeFlow()?.photoHint ?? '成績單、獎狀、訓練紀錄表、比賽或練習照片都可以。成果只放 1～3 張，才排得進一張 A4。別人的臉要遮住。')}</p>
       <button class="photo-drop" type="button" data-upload ${loadingPhotos || state.photos.length >= maxPhotos ? 'disabled' : ''}>
         <span class="upload-icon" aria-hidden="true">+</span><strong>${loadingPhotos ? '正在處理照片…' : '選取照片或拖曳到這裡'}</strong>
         <span>每張 35 MB 以內，建議使用 JPG、PNG 或 WebP</span></button>
@@ -761,7 +803,10 @@ function commit() {
 }
 
 function resetProfileChoices() {
-  for (const key of ['focus', 'challengeChoice', 'outcomeChoice', 'reflectionChoice', 'improvementChoice', 'aspirationChoice']) state[key] = '';
+  // 自己寫的選項不受類別或運動項目影響，保留。
+  for (const key of ['focus', 'challengeChoice', 'outcomeChoice', 'reflectionChoice', 'improvementChoice', 'aspirationChoice']) {
+    if (!isOwn(key)) state[key] = '';
+  }
 }
 
 async function setRoute(next, jumpTo = null) {
@@ -794,6 +839,10 @@ async function setRoute(next, jumpTo = null) {
 function selectChoice(button) {
   const { choice: key, value } = button.dataset;
   const oldProfile = activeProfile();
+  if (isOwn(key)) {
+    delete state.ownChoices[key];
+    state[key] = '';
+  }
   if (key === 'sport') {
     state.event = '';
     state.context = '';
@@ -807,6 +856,20 @@ function selectChoice(button) {
   const replacement = Array.from(ui.panel.querySelectorAll('[data-choice]')).find(candidate =>
     candidate.dataset.choice === key && candidate.dataset.value === value);
   replacement?.focus({ preventScroll: true });
+  commit();
+}
+
+function selectOwn(key) {
+  state.ownChoices = { ...state.ownChoices };
+  if (isOwn(key)) {
+    delete state.ownChoices[key];
+    state[key] = '';
+  } else {
+    state.ownChoices[key] = true;
+    state[key] = '';
+  }
+  renderPanel();
+  (document.getElementById(`own-${key}`) ?? ui.panel.querySelector(`[data-own-choice="${key}"]`))?.focus({ preventScroll: true });
   commit();
 }
 
@@ -975,7 +1038,9 @@ ui.panel.addEventListener('input', event => {
     if (!event.isComposing) updateStageNote(input);
     return;
   }
-  if (input.hasAttribute('data-brief')) {
+  if (input.dataset.ownInput) {
+    state[input.dataset.ownInput] = input.value;
+  } else if (input.hasAttribute('data-brief')) {
     state.brief = input.value;
     state.briefEdited = true;
     ui.panel.querySelector('[data-brief-reset]')?.removeAttribute('hidden');
@@ -996,6 +1061,7 @@ ui.panel.addEventListener('click', async event => {
   const button = event.target.closest('button');
   if (!button) return;
   if (button.dataset.choice) selectChoice(button);
+  if (button.dataset.ownChoice) selectOwn(button.dataset.ownChoice);
   if (button.dataset.route) void setRoute(button.dataset.route);
   if (button.dataset.routeSwitch) void setRoute(button.dataset.routeSwitch, 0);
   if (button.dataset.goto !== undefined) setStep(Number(button.dataset.goto));
@@ -1079,7 +1145,9 @@ ui.reset.addEventListener('click', async () => {
   ui['save-status'].textContent = '草稿儲存在這部裝置';
   notify('草稿已清空。');
 });
-const trackExamples = EXAMPLES.filter(example => !example.tracks || example.tracks.includes(track.id)).map(example => {
+// 高職版沒有運動項目，也不放以運動項目為主的範例。
+const trackExamples = EXAMPLES.filter(example => (!example.tracks || example.tracks.includes(track.id))
+  && (track.sports || !example.draft?.sport)).map(example => {
   const draft = { ...example.draft, ...example.trackDraft?.[track.id] };
   const tag = draft.type === 'custom' ? clean(draft.customType) : categoryTag(draft.type);
   return { ...example, draft, label: [example.title, tag].filter(Boolean).join('｜') };
@@ -1112,7 +1180,7 @@ document.addEventListener('visibilitychange', () => {
 /* ---------- 讀取舊草稿 ---------- */
 function migrate() {
   if (!Array.isArray(state.photos)) state.photos = [];
-  for (const key of ['choiceNotes', 'stageNotes', 'checks']) {
+  for (const key of ['choiceNotes', 'stageNotes', 'checks', 'ownChoices']) {
     if (!state[key] || typeof state[key] !== 'object' || Array.isArray(state[key])) state[key] = {};
   }
   if (!Number.isInteger(state.storyVariant) || state.storyVariant < 0 || state.storyVariant >= STORY_VARIANT_COUNT) state.storyVariant = 0;
@@ -1134,6 +1202,17 @@ function migrate() {
     state.route = STAGE_KEYS.some(key => state[key]) || clean(state.action) ? 'cycle' : '';
   }
   for (const key of ROUTE_FIELDS) if (typeof state[key] !== 'string') state[key] = '';
+  // 高職版不顯示運動項目：舊草稿裡的運動項目拿掉。
+  if (!track.sports && state.sport) {
+    for (const key of ['sport', 'customSport', 'event', 'context']) state[key] = '';
+  }
+  // 點過、但現在選項裡沒有的（例如運動項目拿掉後），改成「自己寫」，學生寫過的內容不會不見。
+  for (const key of [...STAGE_KEYS, 'statusChoice', ...ROUTE_FIELDS]) {
+    if (state[key] && !isOwn(key) && !stageOptions(key).includes(state[key])) state.ownChoices[key] = true;
+  }
+  for (const key of Object.keys(state.ownChoices)) {
+    if (typeof state[key] !== 'string') delete state.ownChoices[key];
+  }
   if (!Number.isInteger(state.step) || !panelFor(state.step)) state.step = 0;
 }
 
