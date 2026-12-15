@@ -46,7 +46,12 @@ export const EVIDENCE_OPTIONS = [
   { id: 'result-sheet', label: '正式成績單' },
   { id: 'photo', label: '照片' },
   { id: 'video-still', label: '影片截圖' },
-  { id: 'certificate', label: '獎狀或證明' }
+  { id: 'certificate', label: '獎狀或證明' },
+  { id: 'scene', label: '活動現場照片' },
+  { id: 'work', label: '作品或實作成品' },
+  { id: 'service-hours', label: '服務時數證明' },
+  { id: 'license', label: '證照或成績單' },
+  { id: 'teacher-sign', label: '老師或業師簽核紀錄' }
 ];
 
 function findLabel(options, id) {

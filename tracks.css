@@ -278,3 +278,8 @@ body[data-view="vocational"] .intro {
   outline: 2px dashed #c0392b;
   outline-offset: -6px;
 }
+
+/* 標題旁不再標「必選／必填」：哪裡還沒完成，看完成度和最後一步的清單。 */
+.required-tag {
+  display: none;
+}
